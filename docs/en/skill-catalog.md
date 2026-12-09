@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 78 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 84 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -51,6 +51,7 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 | `breakout-trade-planner` | `workflow_step` | — |
 | `canslim-screener` | `workflow_step` | — |
 | `contrarian-setup-gate` | `workflow_step` | — |
+| `correlation-matrix-analyzer` | `standalone` | Analyzes a user-supplied portfolio on request. |
 | `cot-contrarian-detector` | `workflow_step` | — |
 | `crypto-regime-analyzer` | `standalone` | Provides an independent crypto regime assessment on demand. |
 | `data-quality-checker` | `standalone` | Runs directly against a document before publication or review. |
@@ -76,10 +77,12 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 | `futures-position-sizer` | `workflow_step` | — |
 | `fxmacrodata-calendar` | `standalone` | Fetches official macro calendar data directly for event-risk planning. |
 | `ibd-distribution-day-monitor` | `standalone` | Runs an independent distribution-day risk assessment for QQQ or SPY. |
+| `insider-trading-monitor` | `standalone` | Reviews Form 4 activity for named symbols or a market-wide scan on request. |
 | `institutional-flow-tracker` | `standalone` | Produces an independent institutional ownership and flow assessment on demand. |
 | `kanchi-dividend-review-monitor` | `workflow_step` | — |
 | `kanchi-dividend-sop` | `workflow_step` | — |
 | `kanchi-dividend-us-tax-accounting` | `workflow_step` | — |
+| `macro-indicator-dashboard` | `standalone` | Produces a self-contained weekly or monthly macro review from FRED data. |
 | `macro-regime-detector` | `workflow_step` | — |
 | `manifoldbt-backtester` | `research_only` | — |
 | `market-breadth-analyzer` | `workflow_step` | — |
@@ -95,9 +98,11 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 | `portfolio-manager` | `workflow_step` | — |
 | `position-sizer` | `workflow_step` | — |
 | `pre-trade-discipline-gate` | `workflow_step` | — |
+| `relative-strength-momentum-scanner` | `standalone` | Ranks a universe or profiles named stocks on demand; outputs are read directly by the user. |
 | `residual-edge-analyzer` | `research_only` | — |
 | `scenario-analyzer` | `workflow_step` | — |
 | `sector-analyst` | `workflow_step` | — |
+| `short-interest-analyzer` | `standalone` | Assesses short interest and squeeze potential for named symbols on request. |
 | `signal-postmortem` | `workflow_step` | — |
 | `skill-designer` | `internal_component` | — |
 | `skill-idea-miner` | `internal_component` | — |
@@ -109,6 +114,7 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 | `stockbee-momentum-burst-screener` | `workflow_step` | — |
 | `stockbee-setup-fluency-trainer` | `workflow_step` | — |
 | `strategy-pivot-designer` | `research_only` | — |
+| `swing-trade-setup-scanner` | `standalone` | Turns a user-supplied candidate list into trade plans on request. |
 | `technical-analyst` | `workflow_step` | — |
 | `theme-detector` | `workflow_step` | — |
 | `trade-hypothesis-ideator` | `workflow_step` | — |
@@ -134,6 +140,7 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 |-------|-------------|-----------------|
 | **[CANSLIM Screener]({{ '/en/skills/canslim-screener/' | relative_url }})** | Full 7-component CANSLIM growth stock scoring (C, A, N, S, L, I, M). Composite 0-100 ratings with bear market protection. Phase 3 implements 100% of O'Neil's methodology | <span class="badge badge-api">FMP Required</span> |
 | **[VCP Screener]({{ '/en/skills/vcp-screener/' | relative_url }})** | Detects Mark Minervini's Volatility Contraction Pattern on the S&P 500 or all US-listed stocks. Adds a broader setup-candidate tier (relaxed VCP, cup with handle, short base), a Focus List to read first, and a Breakouts Today table, with Finviz chart links | <span class="badge badge-api">FMP Required</span> |
+| **[Relative Strength Momentum Scanner]({{ '/en/skills/relative-strength-momentum-scanner/' | relative_url }})** | IBD-style 1-99 RS Rating ranked within your universe, sector-relative RS, RS-line new highs ("blue dot"), momentum acceleration/deceleration, Weinstein stages, trend template, and volume-confirmed breakout detection | <span class="badge badge-api">FMP Required</span> |
 | **[Stockbee Momentum Burst Screener]({{ '/en/skills/stockbee-momentum-burst-screener/' | relative_url }})** | Stockbee-style short-term momentum burst screening: 4% breakout, dollar breakout, and range-expansion triggers scored 0-100 (A/B/Watch) with setup-quality and risk-distance filters. Candidate generation only — routes survivors to technical-analyst and position-sizer | <span class="badge badge-api">FMP Required</span> <span class="badge badge-optional">Local JSON Optional</span> |
 | **[Stockbee Exhaustion Hammer Screener]({{ '/en/skills/stockbee-exhaustion-hammer-screener/' | relative_url }})** | Stockbee-style selling-exhaustion hammer screening for liquid stocks with prior momentum, pullback depth, undercut/reclaim behavior, long lower-wick reversal geometry, and risk-distance filters. Candidate generation only | <span class="badge badge-api">FMP Required</span> <span class="badge badge-optional">Local JSON Optional</span> |
 | **[Finviz Screener]({{ '/en/skills/finviz-screener/' | relative_url }})** | Translates natural language (Japanese/English) into FinViz filter URLs. 500+ filter codes across fundamentals, technicals, and descriptives. **Theme cross-screening** (30+ themes × 268 sub-themes) for narrative-based searches like "AI × Logistics" or "Data Centers × Power". Opens results in Chrome | <span class="badge badge-optional">FINVIZ Optional</span> |
@@ -144,6 +151,8 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 | **PEAD Screener** | Screens for Post-Earnings Announcement Drift patterns using weekly candle analysis. Stage-based monitoring: MONITORING, SIGNAL_READY, BREAKOUT, EXPIRED | <span class="badge badge-api">FMP Required</span> |
 | **FTD Detector** | Detects Follow-Through Day signals for market bottom confirmation using William O'Neil's methodology. Dual-index tracking with quality scoring (0-100) | <span class="badge badge-api">FMP Required</span> |
 | **Institutional Flow Tracker** | Tracks institutional ownership changes using 13F SEC filings. Tier-based quality framework weights superinvestors (Berkshire, Baupost) higher than index funds | <span class="badge badge-api">FMP Required</span> |
+| **[Short Interest Analyzer]({{ '/en/skills/short-interest-analyzer/' | relative_url }})** | FINRA consolidated short interest plus FMP float and prices: SI % of float, days to cover, SI trend across reports, short-covering situation labels, and a 0-100 squeeze-potential score | <span class="badge badge-api">FMP Required</span> <span class="badge badge-free">FINRA (no key)</span> |
+| **[Insider Trading Monitor]({{ '/en/skills/insider-trading-monitor/' | relative_url }})** | SEC Form 4 analysis focused on open-market buys and sells: insider cluster detection, CEO/CFO role weighting, size versus holdings, and a -100..+100 insider signal score. Insider endpoints may need a paid FMP plan | <span class="badge badge-api">FMP Required</span> |
 
 ---
 
@@ -159,6 +168,7 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 | **[Market Breadth Analyzer]({{ '/en/skills/market-breadth-analyzer/' | relative_url }})** | Quantifies market breadth health using a data-driven 6-component scoring system (0-100) from publicly available CSV data | <span class="badge badge-free">No API</span> |
 | **Uptrend Analyzer** | Diagnoses breadth health using Uptrend Ratio Dashboard tracking ~2,800 US stocks across 11 sectors. 5-component composite scoring with warning overlays | <span class="badge badge-free">No API</span> |
 | **Macro Regime Detector** | Detects structural macro regime transitions (1-2 year horizon) using 6-component cross-asset ratio analysis (RSP/SPY, yield curve, credit, size factor, sector rotation) | <span class="badge badge-optional">FMP Optional</span> |
+| **[Macro Indicator Dashboard]({{ '/en/skills/macro-indicator-dashboard/' | relative_url }})** | 24 FRED indicators (rates, inflation, labor, growth, credit, sentiment) with sparkline trends and configurable alerts; vote-based Early/Mid/Late/Recession cycle phase with evidence, a recession-risk gauge, and sector implications | <span class="badge badge-free">No API</span> <span class="badge badge-free">FRED key (free)</span> |
 | **[US Market Bubble Detector]({{ '/en/skills/us-market-bubble-detector/' | relative_url }})** | Data-driven bubble risk assessment using Minsky/Kindleberger framework. Two-phase evaluation: quantitative scoring (0-12) + strict qualitative adjustment (0-3). Five risk phases | <span class="badge badge-free">No API</span> |
 | **Market Top Detector** | Detects market top probability using O'Neil Distribution Days, Minervini Leading Stock Deterioration, and Defensive Rotation. 6-component tactical timing system | <span class="badge badge-api">FMP Required</span> |
 | **[IBD Distribution Day Monitor]({{ '/en/skills/ibd-distribution-day-monitor/' | relative_url }})** | Daily IBD Distribution Day detection for QQQ/SPY with 25-session expiration and 5% invalidation. Risk classification (NORMAL/CAUTION/HIGH/SEVERE) and TQQQ/QQQ exposure recommendation | <span class="badge badge-api">FMP Required</span> |
@@ -193,6 +203,7 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 |-------|-------------|-----------------|
 | **[Exit Manager]({{ '/en/skills/exit-manager/' | relative_url }})** | Evaluate exit rules for saved long positions without placing broker orders. | <span class="badge badge-free">No API</span> |
 | **Portfolio Manager** | Portfolio analysis with Alpaca MCP Server integration. Asset allocation, sector diversification, risk metrics, HOLD/ADD/TRIM/SELL recommendations, rebalancing plans | <span class="badge badge-optional">Alpaca Optional</span> |
+| **[Correlation Matrix Analyzer]({{ '/en/skills/correlation-matrix-analyzer/' | relative_url }})** | Portfolio correlation matrix, clusters of holdings that move together, hidden concentration (capital vs risk contribution), effective number of bets, diversification ratio, betas and a 0-100 diversification score, with what-if analysis for a new holding | <span class="badge badge-api">FMP Required</span> |
 | **[Trader Memory Core]({{ '/en/skills/trader-memory-core/' | relative_url }})** | Persistent thesis lifecycle tracker: register screener outputs as IDEA, manage state transitions through ENTRY_READY → ACTIVE → CLOSED, attach position sizing, schedule reviews, and generate postmortem reports with MAE/MFE | <span class="badge badge-optional">FMP Optional</span> |
 | **[Trade Performance Coach]({{ '/en/skills/trade-performance-coach/' | relative_url }})** | Post-trade coach: reviews closed trades, partial exits, and monthly aggregates across 5 axes (process, risk, execution, behavior patterns, review quality), emits OK/WARN/REVIEW_REQUIRED/RULE_VIOLATION/COOL_DOWN verdict and next-session operating rules with human decision gate. Beta. | <span class="badge badge-free">No API</span> |
 | **[Drawdown Circuit Breaker]({{ '/en/skills/drawdown-circuit-breaker/' | relative_url }})** | Account-level risk gate that reads trader-memory-core state and returns TRADING_ALLOWED / COOLDOWN / HALTED from realized P&L, losing-streak, and weekly/monthly drawdown rules | <span class="badge badge-free">No API</span> |
@@ -201,6 +212,7 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 | **[Futures Position Sizer]({{ '/en/skills/futures-position-sizer/' | relative_url }})** | Contract-based futures position sizing from direction/entry/stop using a verified 23-market contract-spec table (multiplier, tick size, tick value). Explicit flags or contrarian-setup-gate READY_FOR_PLAN handoff. Beta. Works offline | <span class="badge badge-free">No API</span> |
 | **[Volatility Target Sizer]({{ '/en/skills/volatility-target-sizer/' | relative_url }})** | Volatility-targeted holding weight and trade quantity from a user-supplied price CSV, with a user-chosen cap, no-trade band, optional trend multiplier, and a fixed-weight portfolio mode. Sizing arithmetic only; every parameter is a user input. Pure local calculation | <span class="badge badge-free">No API</span> |
 | **[Breakout Trade Planner]({{ '/en/skills/breakout-trade-planner/' | relative_url }})** | Generates Minervini-style breakout trade plans from VCP screener output. Worst-case entry Gate, stop-limit bracket templates (pre_place / post_confirm), portfolio heat management | <span class="badge badge-free">No API</span> |
+| **[Swing Trade Setup Scanner]({{ '/en/skills/swing-trade-setup-scanner/' | relative_url }})** | Pullback to 20 EMA/50 SMA, bull flag, inside day/NR7, tight base and RSI(2) oversold setups with volume-profile levels and full trade plans: entry, stop, 2R/3R targets, next resistance, reward-to-risk and position size | <span class="badge badge-api">FMP Required</span> |
 | **[VCP Intraday Entry]({{ '/en/skills/vcp-intraday-entry/' | relative_url }})** | Checks a frozen daily VCP plan against completed US 5-minute bars and same-slot relative volume (close above pivot, upper 40% of range, RVOL >= 1.5x). Offline signal, replay and alert-only live modes; never submits orders. Beta | <span class="badge badge-free">No API</span> |
 | **[Parabolic Short Trade Planner]({{ '/en/skills/parabolic-short-trade-planner/' | relative_url }})** | Daily Parabolic Short screener (5-factor weighted score) plus pre-market plan generator that emits three conditional triggers per candidate (5-min ORL break, first red 5-min, VWAP fail). Alpaca ETB-only short check via `requests` (no SDK), SEC Rule 201 SSR tracker, blocking vs advisory manual confirmation reasons | <span class="badge badge-api">FMP Required</span> <span class="badge badge-optional">Alpaca Optional</span> |
 | **[Exposure Coach]({{ '/en/skills/exposure-coach/' | relative_url }})** | Synthesizes outputs from breadth, regime, top-risk, and flow skills into a one-page Market Posture summary with net exposure ceiling (0-100%), growth-vs-value bias, and NEW_ENTRY_ALLOWED / REDUCE_ONLY / CASH_PRIORITY recommendation | <span class="badge badge-free">No API</span> |
@@ -263,6 +275,8 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 - **[CANSLIM Screener]({{ '/en/skills/canslim-screener/' | relative_url }})** -- O'Neil's 7-component growth stock scoring
 - **[VCP Screener]({{ '/en/skills/vcp-screener/' | relative_url }})** -- Minervini's volatility contraction breakout patterns
 - **[FinViz Screener]({{ '/en/skills/finviz-screener/' | relative_url }})** -- Flexible natural language screening for any growth criteria
+- **[Relative Strength Momentum Scanner]({{ '/en/skills/relative-strength-momentum-scanner/' | relative_url }})** -- RS Rating leaders, stages and volume-confirmed breakouts
+- **[Swing Trade Setup Scanner]({{ '/en/skills/swing-trade-setup-scanner/' | relative_url }})** -- Entry, stop, targets and size for pullbacks, flags and tight bases
 
 ### I want dividend income
 
@@ -278,6 +292,7 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 - **Sector Analyst** -- Sector rotation pattern assessment
 - **Market Environment Analysis** -- Comprehensive global macro briefing
 - **Uptrend Analyzer** -- Quantified breadth scoring across 11 sectors
+- **[Macro Indicator Dashboard]({{ '/en/skills/macro-indicator-dashboard/' | relative_url }})** -- FRED macro data, cycle phase and recession-risk gauge
 
 ### I want to analyze a specific stock
 
@@ -287,6 +302,7 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 ### I want to manage my portfolio
 
 - **Portfolio Manager** -- Real-time holdings analysis and rebalancing with Alpaca integration
+- **[Correlation Matrix Analyzer]({{ '/en/skills/correlation-matrix-analyzer/' | relative_url }})** -- How diversified your holdings really are
 - **[Position Sizer]({{ '/en/skills/position-sizer/' | relative_url }})** -- Risk-based position sizing with portfolio constraints
 - **[Futures Position Sizer]({{ '/en/skills/futures-position-sizer/' | relative_url }})** -- Contract-based futures position sizing (multiplier/tick-value aware)
 - **[Volatility Target Sizer]({{ '/en/skills/volatility-target-sizer/' | relative_url }})** -- Holding weight and trade quantity from a chosen target volatility (user-supplied CSV, sizing arithmetic only)
@@ -320,6 +336,7 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 | Breakout Trade Planner | -- | -- | -- |
 | CANSLIM Screener | Required | -- | -- |
 | Contrarian Setup Gate | -- | -- | -- |
+| Correlation Matrix Analyzer | Required | -- | -- |
 | COT Contrarian Detector | Required | -- | -- |
 | Crypto Regime Analyzer | -- | -- | -- |
 | Data Quality Checker | -- | -- | -- |
@@ -344,10 +361,12 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 | FTD Detector | Required | -- | -- |
 | Futures Position Sizer | -- | -- | -- |
 | IBD Distribution Day Monitor | Required | -- | -- |
+| Insider Trading Monitor | Required | -- | -- |
 | Institutional Flow Tracker | Required | -- | -- |
 | Kanchi Dividend Review Monitor | Recommended | -- | -- |
 | Kanchi Dividend SOP | Recommended | -- | -- |
 | Kanchi Dividend US Tax Accounting | -- | -- | -- |
+| Macro Indicator Dashboard | -- | -- | -- |
 | Macro Regime Detector | Optional | -- | -- |
 | manifoldbt Backtester | -- | -- | -- |
 | Market Breadth Analyzer | -- | -- | -- |
@@ -363,9 +382,11 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 | Portfolio Manager | -- | -- | Optional |
 | Position Sizer | -- | -- | -- |
 | Pre-Trade Discipline Gate | -- | -- | -- |
+| Relative Strength Momentum Scanner | Required | -- | -- |
 | Residual Edge Analyzer | -- | -- | -- |
 | Scenario Analyzer | -- | -- | -- |
 | Sector Analyst | -- | -- | -- |
+| Short Interest Analyzer | Required | -- | -- |
 | Signal Postmortem | Optional | -- | -- |
 | Skill Designer | -- | -- | -- |
 | Skill Idea Miner | -- | -- | -- |
@@ -377,6 +398,7 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 | Stockbee Momentum Burst Screener | Required | -- | -- |
 | Stockbee Setup Fluency Trainer | Optional | -- | -- |
 | Strategy Pivot Designer | -- | -- | -- |
+| Swing Trade Setup Scanner | Required | -- | -- |
 | Technical Analyst | Optional | -- | -- |
 | Theme Detector | Optional | Recommended | -- |
 | Trade Hypothesis Ideator | -- | -- | -- |

@@ -1,0 +1,7 @@
+# One ticker per line; lines starting with # are ignored
+NVDA
+AMD
+TSLA
+PLTR
+CVNA
+SMCI

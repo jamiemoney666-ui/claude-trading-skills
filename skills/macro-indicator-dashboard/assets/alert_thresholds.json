@@ -1,0 +1,21 @@
+{
+  "description": "Alert rules for generate_dashboard.py. metric: value (latest, after transform) | change_3m | change_12m | change_prev | avg4 (4-obs average of raw weekly data). op: < <= > >=. severity: critical | warning | info. Edit to taste.",
+  "rules": [
+    {"series": "SAHMREALTIME", "op": ">=", "value": 0.5, "severity": "critical", "message": "Sahm rule triggered - historically coincides with recession onset"},
+    {"series": "SAHMREALTIME", "op": ">=", "value": 0.3, "severity": "warning", "message": "Sahm indicator approaching the 0.50 trigger"},
+    {"series": "T10Y3M", "op": "<", "value": 0, "severity": "warning", "message": "10Y-3M curve inverted - historically a 6-18 month recession lead"},
+    {"series": "T10Y2Y", "op": "<", "value": 0, "severity": "info", "message": "10Y-2Y curve inverted"},
+    {"series": "BAMLH0A0HYM2", "op": ">", "value": 6.0, "severity": "critical", "message": "High-yield spreads at stress levels"},
+    {"series": "BAMLH0A0HYM2", "metric": "change_3m", "op": ">", "value": 1.0, "severity": "warning", "message": "Credit spreads widened >100bp in 3 months"},
+    {"series": "VIXCLS", "op": ">", "value": 30, "severity": "warning", "message": "Equity volatility elevated"},
+    {"series": "ICSA", "metric": "avg4", "op": ">", "value": 300000, "severity": "warning", "message": "Jobless claims 4-week average above 300k"},
+    {"series": "PAYEMS", "op": "<", "value": 0, "severity": "warning", "message": "Payrolls contracted last month"},
+    {"series": "CFNAIMA3", "op": "<", "value": -0.7, "severity": "critical", "message": "CFNAI-MA3 below -0.70 - historically signals recession"},
+    {"series": "PCEPILFE", "op": ">", "value": 3.0, "severity": "info", "message": "Core PCE inflation >1pp above the Fed's 2% target"},
+    {"series": "CPILFESL", "metric": "change_3m", "op": ">", "value": 0.5, "severity": "info", "message": "Core CPI YoY re-accelerating"},
+    {"series": "NFCI", "op": ">", "value": 0, "severity": "warning", "message": "Financial conditions tighter than average"},
+    {"series": "UMCSENT", "op": "<", "value": 55, "severity": "info", "message": "Consumer sentiment near historic lows"},
+    {"series": "UNRATE", "metric": "change_12m", "op": ">=", "value": 0.5, "severity": "warning", "message": "Unemployment up 0.5pp+ in a year"},
+    {"series": "USREC", "op": ">=", "value": 1, "severity": "critical", "message": "NBER recession flag set for latest month"}
+  ]
+}

@@ -2579,3 +2579,173 @@ skills:
   - final_research_report_json_and_markdown
   - self_contained_audit_bundle
   workflows: []
+- id: relative-strength-momentum-scanner
+  display_name: Relative Strength Momentum Scanner
+  category: swing-opportunity
+  status: beta
+  operational_role:
+    type: standalone
+    rationale: Ranks a universe or profiles named stocks on demand; outputs are read directly by the user.
+  summary: Rank stocks with an IBD-style 1-99 RS Rating, sector-relative strength, RS-line new highs, momentum
+    acceleration, Weinstein stage analysis, trend template checks and volume-confirmed breakout detection.
+  timeframe: daily
+  difficulty: intermediate
+  integrations:
+  - id: fmp
+    type: market_data
+    requirement: required
+    note: Daily OHLCV via the FMP stable API; --sector uses the company screener, which needs a paid FMP plan
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: RS scoring, percentile ranking, stage, trend-template and breakout rules
+  inputs:
+  - daily_ohlcv_universe
+  - benchmark_ohlcv
+  outputs:
+  - rs_ratings
+  - momentum_leaders
+  - breakout_candidates
+  workflows: []
+- id: macro-indicator-dashboard
+  display_name: Macro Indicator Dashboard
+  category: market-regime
+  status: beta
+  operational_role:
+    type: standalone
+    rationale: Produces a self-contained weekly or monthly macro review from FRED data.
+  summary: Track 24 FRED macro indicators with trend sparklines and threshold alerts, classify the business-cycle
+    phase (Early/Mid/Late/Recession) with evidence and a recession-risk gauge, and map it to sector tendencies.
+  timeframe: weekly
+  difficulty: intermediate
+  integrations:
+  - id: fred
+    type: market_data
+    requirement: required
+    note: Free FRED API key (FRED_API_KEY); 120 requests/minute; ISM PMI is not on FRED and can be passed manually
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: YoY/change transforms, vote-based cycle scoring and alert rules
+  inputs:
+  - fred_series
+  - ism_pmi_optional
+  outputs:
+  - macro_dashboard_report
+  - economic_cycle_phase
+  - recession_risk_score
+  workflows: []
+- id: short-interest-analyzer
+  display_name: Short Interest Analyzer
+  category: advanced-satellite
+  status: beta
+  operational_role:
+    type: standalone
+    rationale: Assesses short interest and squeeze potential for named symbols on request.
+  summary: Combine FINRA consolidated short interest with FMP float and price data to measure SI % of float, days
+    to cover and SI trend, label the short-covering situation and score short-squeeze potential.
+  timeframe: daily
+  difficulty: intermediate
+  integrations:
+  - id: finra_short_interest
+    type: web
+    requirement: required
+    note: FINRA Query API consolidated short interest, public dataset, no key; --csv accepts a downloaded file
+  - id: fmp
+    type: market_data
+    requirement: required
+    note: Float (shares-float) and daily OHLCV via the FMP stable API
+  inputs:
+  - symbols
+  - finra_short_interest
+  outputs:
+  - short_interest_report
+  - squeeze_scores
+  workflows: []
+- id: insider-trading-monitor
+  display_name: Insider Trading Monitor
+  category: advanced-satellite
+  status: beta
+  operational_role:
+    type: standalone
+    rationale: Reviews Form 4 activity for named symbols or a market-wide scan on request.
+  summary: Analyze SEC Form 4 insider transactions, keep open-market purchases and sales, detect insider buying
+    and selling clusters, weight by role and holdings change, and score the insider signal.
+  timeframe: weekly
+  difficulty: intermediate
+  integrations:
+  - id: fmp
+    type: market_data
+    requirement: required
+    note: FMP insider-trading endpoints; they may need a paid FMP plan (HTTP 402/403 on a Basic key)
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Transaction classification, cluster detection and scoring
+  inputs:
+  - symbols
+  - form4_transactions
+  outputs:
+  - insider_signal_report
+  - insider_clusters
+  workflows: []
+- id: swing-trade-setup-scanner
+  display_name: Swing Trade Setup Scanner
+  category: swing-opportunity
+  status: beta
+  operational_role:
+    type: standalone
+    rationale: Turns a user-supplied candidate list into trade plans on request.
+  summary: Scan candidates for pullback, bull flag, inside day/NR7, tight-base and RSI(2) oversold setups, build
+    a volume profile and produce entry, stop, 2R/3R targets, next resistance and position size.
+  timeframe: daily
+  difficulty: intermediate
+  integrations:
+  - id: fmp
+    type: market_data
+    requirement: required
+    note: Daily OHLCV via the FMP stable API
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Pattern rules, volume profile, trade planning and fixed-fractional sizing
+  inputs:
+  - candidate_symbols
+  - daily_ohlcv
+  - account_risk_policy
+  outputs:
+  - swing_trade_plans
+  - volume_profile_levels
+  workflows: []
+- id: correlation-matrix-analyzer
+  display_name: Correlation Matrix Analyzer
+  category: core-portfolio
+  status: beta
+  operational_role:
+    type: standalone
+    rationale: Analyzes a user-supplied portfolio on request.
+  summary: Measure portfolio correlations, clusters of holdings that move together, risk contributions versus
+    capital weights, effective number of bets, diversification ratio and a 0-100 diversification score, with
+    what-if analysis for a new holding.
+  timeframe: research
+  difficulty: intermediate
+  integrations:
+  - id: holdings_csv
+    type: local_file
+    requirement: optional
+    note: symbol plus weight, value or shares; --symbols/--weights is the alternative
+  - id: fmp
+    type: market_data
+    requirement: required
+    note: Daily OHLCV via the FMP stable API
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: numpy correlation, risk decomposition and clustering
+  inputs:
+  - portfolio_holdings
+  - daily_ohlcv
+  outputs:
+  - correlation_matrix
+  - diversification_report
+  workflows: []

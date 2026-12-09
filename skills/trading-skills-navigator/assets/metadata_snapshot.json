@@ -98,6 +98,36 @@
       "timeframe": "event-driven"
     },
     {
+      "category": "core-portfolio",
+      "difficulty": "intermediate",
+      "display_name": "Correlation Matrix Analyzer",
+      "id": "correlation-matrix-analyzer",
+      "integrations": [
+        {
+          "id": "holdings_csv",
+          "requirement": "optional",
+          "type": "local_file"
+        },
+        {
+          "id": "fmp",
+          "requirement": "required",
+          "type": "market_data"
+        },
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Analyzes a user-supplied portfolio on request.",
+        "type": "standalone"
+      },
+      "status": "beta",
+      "summary": "Measure portfolio correlations, clusters of holdings that move together, risk contributions versus capital weights, effective number of bets, diversification ratio and a 0-100 diversification score, with what-if analysis for a new holding.",
+      "timeframe": "research"
+    },
+    {
       "category": "market-regime",
       "difficulty": "intermediate",
       "display_name": "COT Contrarian Detector",
@@ -611,6 +641,31 @@
     {
       "category": "advanced-satellite",
       "difficulty": "intermediate",
+      "display_name": "Insider Trading Monitor",
+      "id": "insider-trading-monitor",
+      "integrations": [
+        {
+          "id": "fmp",
+          "requirement": "required",
+          "type": "market_data"
+        },
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Reviews Form 4 activity for named symbols or a market-wide scan on request.",
+        "type": "standalone"
+      },
+      "status": "beta",
+      "summary": "Analyze SEC Form 4 insider transactions, keep open-market purchases and sales, detect insider buying and selling clusters, weight by role and holdings change, and score the insider signal.",
+      "timeframe": "weekly"
+    },
+    {
+      "category": "advanced-satellite",
+      "difficulty": "intermediate",
       "display_name": "Institutional Flow Tracker",
       "id": "institutional-flow-tracker",
       "integrations": [
@@ -684,6 +739,31 @@
       "status": "production",
       "summary": "Provide US dividend tax and account-location workflow for Kanchi-style income portfolios.",
       "timeframe": "event-driven"
+    },
+    {
+      "category": "market-regime",
+      "difficulty": "intermediate",
+      "display_name": "Macro Indicator Dashboard",
+      "id": "macro-indicator-dashboard",
+      "integrations": [
+        {
+          "id": "fred",
+          "requirement": "required",
+          "type": "market_data"
+        },
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Produces a self-contained weekly or monthly macro review from FRED data.",
+        "type": "standalone"
+      },
+      "status": "beta",
+      "summary": "Track 24 FRED macro indicators with trend sparklines and threshold alerts, classify the business-cycle phase (Early/Mid/Late/Recession) with evidence and a recession-risk gauge, and map it to sector tendencies.",
+      "timeframe": "weekly"
     },
     {
       "category": "market-regime",
@@ -1009,6 +1089,31 @@
       "timeframe": "event-driven"
     },
     {
+      "category": "swing-opportunity",
+      "difficulty": "intermediate",
+      "display_name": "Relative Strength Momentum Scanner",
+      "id": "relative-strength-momentum-scanner",
+      "integrations": [
+        {
+          "id": "fmp",
+          "requirement": "required",
+          "type": "market_data"
+        },
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Ranks a universe or profiles named stocks on demand; outputs are read directly by the user.",
+        "type": "standalone"
+      },
+      "status": "beta",
+      "summary": "Rank stocks with an IBD-style 1-99 RS Rating, sector-relative strength, RS-line new highs, momentum acceleration, Weinstein stage analysis, trend template checks and volume-confirmed breakout detection.",
+      "timeframe": "daily"
+    },
+    {
       "category": "strategy-research",
       "difficulty": "advanced",
       "display_name": "Residual Edge Analyzer",
@@ -1064,6 +1169,31 @@
       "status": "production",
       "summary": "This skill should be used when analyzing sector rotation patterns and market cycle positioning.",
       "timeframe": "weekly"
+    },
+    {
+      "category": "advanced-satellite",
+      "difficulty": "intermediate",
+      "display_name": "Short Interest Analyzer",
+      "id": "short-interest-analyzer",
+      "integrations": [
+        {
+          "id": "finra_short_interest",
+          "requirement": "required",
+          "type": "web"
+        },
+        {
+          "id": "fmp",
+          "requirement": "required",
+          "type": "market_data"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Assesses short interest and squeeze potential for named symbols on request.",
+        "type": "standalone"
+      },
+      "status": "beta",
+      "summary": "Combine FINRA consolidated short interest with FMP float and price data to measure SI % of float, days to cover and SI trend, label the short-covering situation and score short-squeeze potential.",
+      "timeframe": "daily"
     },
     {
       "category": "trade-memory",
@@ -1344,6 +1474,31 @@
       "status": "production",
       "summary": "Detect backtest iteration stagnation and generate structurally different strategy pivot proposals when parameter tuning reaches a local optimum.",
       "timeframe": "research"
+    },
+    {
+      "category": "swing-opportunity",
+      "difficulty": "intermediate",
+      "display_name": "Swing Trade Setup Scanner",
+      "id": "swing-trade-setup-scanner",
+      "integrations": [
+        {
+          "id": "fmp",
+          "requirement": "required",
+          "type": "market_data"
+        },
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Turns a user-supplied candidate list into trade plans on request.",
+        "type": "standalone"
+      },
+      "status": "beta",
+      "summary": "Scan candidates for pullback, bull flag, inside day/NR7, tight-base and RSI(2) oversold setups, build a volume profile and produce entry, stop, 2R/3R targets, next resistance and position size.",
+      "timeframe": "daily"
     },
     {
       "category": "trade-planning",

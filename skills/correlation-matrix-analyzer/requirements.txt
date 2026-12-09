@@ -1,0 +1,4 @@
+# Runtime dependencies for standalone .skill installs (issue #330).
+# Verified by scripts/check_skill_deps.py.
+numpy>=1.24
+matplotlib>=3.7  # optional: only for --heatmap; the report is written without it

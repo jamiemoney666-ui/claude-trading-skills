@@ -1,0 +1,17 @@
+{
+  "description": "Reference universe of ~100 liquid US large caps across the 11 FMP sectors, for ranking RS Ratings when no custom universe is given. Edit freely; tickers that fail to load are skipped with a warning.",
+  "updated": "2026-12-09",
+  "sectors": {
+    "Technology": ["AAPL", "MSFT", "NVDA", "AVGO", "ORCL", "CRM", "AMD", "ADBE", "CSCO", "ACN", "INTU", "QCOM", "TXN", "AMAT", "MU", "NOW", "PANW", "ANET", "LRCX", "KLAC"],
+    "Communication Services": ["GOOGL", "META", "NFLX", "DIS", "TMUS", "VZ", "T", "CMCSA"],
+    "Consumer Cyclical": ["AMZN", "TSLA", "HD", "MCD", "NKE", "LOW", "SBUX", "BKNG", "TJX", "CMG"],
+    "Consumer Defensive": ["WMT", "COST", "PG", "KO", "PEP", "PM", "MDLZ", "CL"],
+    "Healthcare": ["LLY", "UNH", "JNJ", "ABBV", "MRK", "TMO", "ABT", "ISRG", "AMGN", "VRTX", "BSX", "DHR"],
+    "Financial Services": ["JPM", "V", "MA", "BAC", "WFC", "GS", "MS", "AXP", "BLK", "SCHW", "SPGI", "PGR"],
+    "Industrials": ["GE", "CAT", "RTX", "HON", "UBER", "UNP", "BA", "LMT", "DE", "ETN", "GEV"],
+    "Energy": ["XOM", "CVX", "COP", "EOG", "SLB", "MPC", "PSX"],
+    "Basic Materials": ["LIN", "SHW", "FCX", "NEM", "ECL", "APD"],
+    "Real Estate": ["PLD", "AMT", "EQIX", "WELL", "SPG"],
+    "Utilities": ["NEE", "SO", "DUK", "CEG", "VST"]
+  }
+}

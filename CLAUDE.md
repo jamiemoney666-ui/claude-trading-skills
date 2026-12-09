@@ -237,6 +237,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **CANSLIM Screener** | ✅ Required | ❌ Not used | ❌ Not used | US stock fundamentals via FMP |
 | **COT Contrarian Detector** | ✅ Required | ❌ Not used | ❌ Not used | CFTC COT data via FMP; requires Premium+ plan |
 | **Contrarian Setup Gate** | ❌ Not used | ❌ Not used | ❌ Not used | Reads the three upstream contrarian-pipeline report JSONs; works offline |
+| **Correlation Matrix Analyzer** | ✅ Required | ❌ Not used | ❌ Not used | Daily OHLCV via the FMP stable API |
 | **Crypto Regime Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Free public API, no key; universe, price history, BTC dominance; Public futures endpoint for perp funding; component skipped if unreachable; Offline snapshot path (--input-json); schema in references |
 | **Data Quality Checker** | ❌ Not used | ❌ Not used | ❌ Not used | Local markdown validation; works offline |
 | **Dividend Growth Pullback Screener** | ✅ Required | 🟡 Optional (Recommended) | ❌ Not used | Financial Modeling Prep API; FMP-only mode needs a plan that includes the stock screener, otherwise use FINVIZ |
@@ -261,11 +262,13 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Finviz Screener** | ❌ Not used | 🟡 Optional | ❌ Not used | FINVIZ Elite API |
 | **Futures Position Sizer** | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; consumes contrarian-setup-gate's READY_FOR_PLAN report or explicit direction/entry/stop flags; works offline |
 | **IBD Distribution Day Monitor** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API; SPY works on a Basic key, but QQQ history can be refused (HTTP 402/403) and needs a paid FMP plan |
+| **Insider Trading Monitor** | ✅ Required | ❌ Not used | ❌ Not used | FMP insider-trading endpoints; they may need a paid FMP plan (HTTP 402/403 on a Basic key) |
 | **Institutional Flow Tracker** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API; 13F institutional-ownership data needs a paid FMP plan and is empty on a Basic key |
 | **Kanchi Dividend Review Monitor** | 🟡 Optional (Recommended) | ❌ Not used | ❌ Not used | Dividend / price monitoring via FMP |
 | **Kanchi Dividend SOP** | 🟡 Optional (Recommended) | ❌ Not used | ❌ Not used | US dividend stock data via FMP |
 | **Kanchi Dividend US Tax Accounting** | ❌ Not used | ❌ Not used | ❌ Not used | US tax workflow guidance; pure calculation |
 | **MT5 Robot Tester** | ❌ Not used | ❌ Not used | ❌ Not used | Local Windows MT5 terminal, EA and set files, and broker tick data; no API key; Offline report parsing, gates, metrics, checkpoints, and learning aggregation |
+| **Macro Indicator Dashboard** | ❌ Not used | ❌ Not used | ❌ Not used | Free FRED API key (FRED_API_KEY); 120 requests/minute; ISM PMI is not on FRED and can be passed manually; YoY/change transforms, vote-based cycle scoring and alert rules |
 | **Macro Regime Detector** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional FMP market and Treasury data; unavailable ETF history falls back to yfinance |
 | **Market Breadth Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | TraderMonty public CSV; no API key required |
 | **Market Environment Analysis** | ❌ Not used | ❌ Not used | ❌ Not used | Global market data via WebSearch / WebFetch; Optional chart image inputs for technical interpretation |
@@ -279,9 +282,11 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Portfolio Manager** | ❌ Not used | ❌ Not used | 🟡 Optional | Required for full brokerage analysis; local CSV/saved-position allocation review needs no credentials |
 | **Position Sizer** | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; works offline |
 | **Pre-Trade Discipline Gate** | ❌ Not used | ❌ Not used | ❌ Not used | Reads local checklist, workflow artifacts, and trader-memory-core state; works offline |
+| **Relative Strength Momentum Scanner** | ✅ Required | ❌ Not used | ❌ Not used | Daily OHLCV via the FMP stable API; --sector uses the company screener, which needs a paid FMP plan |
 | **Residual Edge Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Analyzes aligned local CSV and JSON inputs; works offline |
 | **Scenario Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Headline / news search via WebSearch |
 | **Sector Analyst** | ❌ Not used | ❌ Not used | ❌ Not used | Chart screenshot input |
+| **Short Interest Analyzer** | ✅ Required | ❌ Not used | ❌ Not used | Float (shares-float) and daily OHLCV via the FMP stable API |
 | **Signal Postmortem** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional FMP price enrichment; manual recording works without a key |
 | **Skill Designer** | ❌ Not used | ❌ Not used | ❌ Not used | Generates skill scaffolding from idea specs |
 | **Skill Idea Miner** | ❌ Not used | ❌ Not used | ❌ Not used | Mines session logs for skill ideas |
@@ -293,6 +298,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Stockbee Momentum Burst Screener** | ✅ Required | ❌ Not used | ❌ Not used | Live US universe and daily OHLCV via Financial Modeling Prep; --fmp-universe needs a plan that includes the company screener |
 | **Stockbee Setup Fluency Trainer** | 🟡 Optional | ❌ Not used | ❌ Not used | Financial Modeling Prep daily OHLCV for automatic outcome updates when local prices are unavailable |
 | **Strategy Pivot Designer** | ❌ Not used | ❌ Not used | ❌ Not used | Pivot proposal generator; pure calculation |
+| **Swing Trade Setup Scanner** | ✅ Required | ❌ Not used | ❌ Not used | Daily OHLCV via the FMP stable API |
 | **Technical Analyst** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional weekly OHLCV fallback for contrarian confirmation (Shapiro step 3) |
 | **Theme Detector** | 🟡 Optional | 🟡 Optional (Recommended) | ❌ Not used | Financial Modeling Prep API |
 | **Trade Hypothesis Ideator** | ❌ Not used | ❌ Not used | ❌ Not used | Hypothesis generation from journal/data inputs; pure calculation |

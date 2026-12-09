@@ -19,7 +19,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 
 | Total | production | beta | Knowledge-only | Executable | With tests | Without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 78 | 63 | 14 | 3 | 75 | 75 | 0 |
+| 84 | 63 | 20 | 3 | 81 | 81 | 0 |
 
 ## Test coverage
 
@@ -35,27 +35,33 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 
 | Provider | Count |
 |---|---:|
-| FMP | 32 |
+| FMP | 37 |
 | FINVIZ | 4 |
 | ALPACA | 2 |
-| other external provider | 8 |
+| other external provider | 9 |
 | offline (no external data source) | 36 |
 
 ## Beta pipeline
 
 | Skill | Days in beta |
 |---|---:|
+| `correlation-matrix-analyzer` | not yet measured |
 | `crypto-regime-analyzer` | not yet measured |
 | `dividend-growth-ranker` | not yet measured |
 | `fxmacrodata-calendar` | not yet measured |
+| `insider-trading-monitor` | not yet measured |
+| `macro-indicator-dashboard` | not yet measured |
 | `manifoldbt-backtester` | not yet measured |
 | `mt5-robot-tester` | not yet measured |
+| `relative-strength-momentum-scanner` | not yet measured |
 | `residual-edge-analyzer` | not yet measured |
+| `short-interest-analyzer` | not yet measured |
 | `stockbee-20pct-study` | not yet measured |
 | `stockbee-episodic-pivot-analyzer` | not yet measured |
 | `stockbee-exhaustion-hammer-screener` | not yet measured |
 | `stockbee-momentum-burst-screener` | not yet measured |
 | `stockbee-setup-fluency-trainer` | not yet measured |
+| `swing-trade-setup-scanner` | not yet measured |
 | `trade-performance-coach` | not yet measured |
 | `us-undervalued-growth-screener` | not yet measured |
 | `vcp-intraday-entry` | not yet measured |
@@ -69,6 +75,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | **Breakout Trade Planner** (`breakout-trade-planner`) | production | yes | yes | 83.2% |
 | **CANSLIM Screener** (`canslim-screener`) | production | yes | yes | 98.9% |
 | **Contrarian Setup Gate** (`contrarian-setup-gate`) | production | yes | yes | 98.2% |
+| **Correlation Matrix Analyzer** (`correlation-matrix-analyzer`) | beta | yes | yes | not yet measured |
 | **COT Contrarian Detector** (`cot-contrarian-detector`) | production | yes | yes | 86.9% |
 | **Crypto Regime Analyzer** (`crypto-regime-analyzer`) | beta | yes | yes | 91.9% |
 | **Data Quality Checker** (`data-quality-checker`) | production | yes | yes | 81.9% |
@@ -94,10 +101,12 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | **Futures Position Sizer** (`futures-position-sizer`) | production | yes | yes | 93.5% |
 | **FXMacroData Calendar** (`fxmacrodata-calendar`) | beta | yes | yes | 96.0% |
 | **IBD Distribution Day Monitor** (`ibd-distribution-day-monitor`) | production | yes | yes | 97.1% |
+| **Insider Trading Monitor** (`insider-trading-monitor`) | beta | yes | yes | not yet measured |
 | **Institutional Flow Tracker** (`institutional-flow-tracker`) | production | yes | yes | 78.5% |
 | **Kanchi Dividend Review Monitor** (`kanchi-dividend-review-monitor`) | production | yes | yes | 82.2% |
 | **Kanchi Dividend SOP** (`kanchi-dividend-sop`) | production | yes | yes | 84.4% |
 | **Kanchi Dividend US Tax Accounting** (`kanchi-dividend-us-tax-accounting`) | production | yes | yes | 100.0% |
+| **Macro Indicator Dashboard** (`macro-indicator-dashboard`) | beta | yes | yes | not yet measured |
 | **Macro Regime Detector** (`macro-regime-detector`) | production | yes | yes | 86.0% |
 | **manifoldbt Backtester** (`manifoldbt-backtester`) | beta | yes | yes | 87.8% |
 | **Market Breadth Analyzer** (`market-breadth-analyzer`) | production | yes | yes | 95.7% |
@@ -113,9 +122,11 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | **Portfolio Manager** (`portfolio-manager`) | production | yes | yes | 97.9% |
 | **Position Sizer** (`position-sizer`) | production | yes | yes | 89.0% |
 | **Pre-Trade Discipline Gate** (`pre-trade-discipline-gate`) | production | yes | yes | 92.5% |
+| **Relative Strength Momentum Scanner** (`relative-strength-momentum-scanner`) | beta | yes | yes | not yet measured |
 | **Residual Edge Analyzer** (`residual-edge-analyzer`) | beta | yes | yes | 82.4% |
 | **Scenario Analyzer** (`scenario-analyzer`) | production | no | no | not yet measured |
 | **Sector Analyst** (`sector-analyst`) | production | yes | yes | 81.6% |
+| **Short Interest Analyzer** (`short-interest-analyzer`) | beta | yes | yes | not yet measured |
 | **Signal Postmortem** (`signal-postmortem`) | production | yes | yes | 81.3% |
 | **Skill Designer** (`skill-designer`) | production | yes | yes | 100.0% |
 | **Skill Idea Miner** (`skill-idea-miner`) | production | yes | yes | 85.5% |
@@ -127,6 +138,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | beta | yes | yes | 86.5% |
 | **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | beta | yes | yes | 90.0% |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | production | yes | yes | 95.9% |
+| **Swing Trade Setup Scanner** (`swing-trade-setup-scanner`) | beta | yes | yes | not yet measured |
 | **Technical Analyst** (`technical-analyst`) | production | yes | yes | 79.9% |
 | **Theme Detector** (`theme-detector`) | production | yes | yes | 89.0% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | production | yes | yes | 73.6% |

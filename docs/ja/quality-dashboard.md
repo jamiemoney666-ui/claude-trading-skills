@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 78 | 63 | 14 | 3 | 75 | 75 | 0 |
+| 84 | 63 | 20 | 3 | 81 | 81 | 0 |
 
 ## テストカバレッジ
 
@@ -35,27 +35,33 @@ generated: true
 
 | プロバイダ | 件数 |
 |---|---:|
-| FMP | 32 |
+| FMP | 37 |
 | FINVIZ | 4 |
 | ALPACA | 2 |
-| その他の外部プロバイダ | 8 |
+| その他の外部プロバイダ | 9 |
 | オフライン（外部データなし） | 36 |
 
 ## ベータパイプライン
 
 | スキル | ベータ経過日数 |
 |---|---:|
+| `correlation-matrix-analyzer` | not yet measured |
 | `crypto-regime-analyzer` | not yet measured |
 | `dividend-growth-ranker` | not yet measured |
 | `fxmacrodata-calendar` | not yet measured |
+| `insider-trading-monitor` | not yet measured |
+| `macro-indicator-dashboard` | not yet measured |
 | `manifoldbt-backtester` | not yet measured |
 | `mt5-robot-tester` | not yet measured |
+| `relative-strength-momentum-scanner` | not yet measured |
 | `residual-edge-analyzer` | not yet measured |
+| `short-interest-analyzer` | not yet measured |
 | `stockbee-20pct-study` | not yet measured |
 | `stockbee-episodic-pivot-analyzer` | not yet measured |
 | `stockbee-exhaustion-hammer-screener` | not yet measured |
 | `stockbee-momentum-burst-screener` | not yet measured |
 | `stockbee-setup-fluency-trainer` | not yet measured |
+| `swing-trade-setup-scanner` | not yet measured |
 | `trade-performance-coach` | not yet measured |
 | `us-undervalued-growth-screener` | not yet measured |
 | `vcp-intraday-entry` | not yet measured |
@@ -69,6 +75,7 @@ generated: true
 | **Breakout Trade Planner** (`breakout-trade-planner`) | 本番 | はい | はい | 83.2% |
 | **CANSLIM Screener** (`canslim-screener`) | 本番 | はい | はい | 98.9% |
 | **Contrarian Setup Gate** (`contrarian-setup-gate`) | 本番 | はい | はい | 98.2% |
+| **Correlation Matrix Analyzer** (`correlation-matrix-analyzer`) | ベータ | はい | はい | not yet measured |
 | **COT Contrarian Detector** (`cot-contrarian-detector`) | 本番 | はい | はい | 86.9% |
 | **Crypto Regime Analyzer** (`crypto-regime-analyzer`) | ベータ | はい | はい | 91.9% |
 | **Data Quality Checker** (`data-quality-checker`) | 本番 | はい | はい | 81.9% |
@@ -94,10 +101,12 @@ generated: true
 | **Futures Position Sizer** (`futures-position-sizer`) | 本番 | はい | はい | 93.5% |
 | **FXMacroData Calendar** (`fxmacrodata-calendar`) | ベータ | はい | はい | 96.0% |
 | **IBD Distribution Day Monitor** (`ibd-distribution-day-monitor`) | 本番 | はい | はい | 97.1% |
+| **Insider Trading Monitor** (`insider-trading-monitor`) | ベータ | はい | はい | not yet measured |
 | **Institutional Flow Tracker** (`institutional-flow-tracker`) | 本番 | はい | はい | 78.5% |
 | **Kanchi Dividend Review Monitor** (`kanchi-dividend-review-monitor`) | 本番 | はい | はい | 82.2% |
 | **Kanchi Dividend SOP** (`kanchi-dividend-sop`) | 本番 | はい | はい | 84.4% |
 | **Kanchi Dividend US Tax Accounting** (`kanchi-dividend-us-tax-accounting`) | 本番 | はい | はい | 100.0% |
+| **Macro Indicator Dashboard** (`macro-indicator-dashboard`) | ベータ | はい | はい | not yet measured |
 | **Macro Regime Detector** (`macro-regime-detector`) | 本番 | はい | はい | 86.0% |
 | **manifoldbt Backtester** (`manifoldbt-backtester`) | ベータ | はい | はい | 87.8% |
 | **Market Breadth Analyzer** (`market-breadth-analyzer`) | 本番 | はい | はい | 95.7% |
@@ -113,9 +122,11 @@ generated: true
 | **Portfolio Manager** (`portfolio-manager`) | 本番 | はい | はい | 97.9% |
 | **Position Sizer** (`position-sizer`) | 本番 | はい | はい | 89.0% |
 | **Pre-Trade Discipline Gate** (`pre-trade-discipline-gate`) | 本番 | はい | はい | 92.5% |
+| **Relative Strength Momentum Scanner** (`relative-strength-momentum-scanner`) | ベータ | はい | はい | not yet measured |
 | **Residual Edge Analyzer** (`residual-edge-analyzer`) | ベータ | はい | はい | 82.4% |
 | **Scenario Analyzer** (`scenario-analyzer`) | 本番 | いいえ | いいえ | not yet measured |
 | **Sector Analyst** (`sector-analyst`) | 本番 | はい | はい | 81.6% |
+| **Short Interest Analyzer** (`short-interest-analyzer`) | ベータ | はい | はい | not yet measured |
 | **Signal Postmortem** (`signal-postmortem`) | 本番 | はい | はい | 81.3% |
 | **Skill Designer** (`skill-designer`) | 本番 | はい | はい | 100.0% |
 | **Skill Idea Miner** (`skill-idea-miner`) | 本番 | はい | はい | 85.5% |
@@ -127,6 +138,7 @@ generated: true
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | ベータ | はい | はい | 86.5% |
 | **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | ベータ | はい | はい | 90.0% |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | 本番 | はい | はい | 95.9% |
+| **Swing Trade Setup Scanner** (`swing-trade-setup-scanner`) | ベータ | はい | はい | not yet measured |
 | **Technical Analyst** (`technical-analyst`) | 本番 | はい | はい | 79.9% |
 | **Theme Detector** (`theme-detector`) | 本番 | はい | はい | 89.0% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | 本番 | はい | はい | 73.6% |

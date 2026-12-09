@@ -116,6 +116,7 @@ IMPORT_TO_DIST = {
     "yaml": "pyyaml",
     "jsonschema": "jsonschema",
     "packaging": "packaging",
+    "matplotlib": "matplotlib",
 }
 
 # Extra required distributions keyed by skill for runtime uses invisible to
@@ -252,6 +253,48 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             "skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py",
             ("--help",),
             expect_out=("usage:", "--drafts-dir"),
+        )
+    ],
+    "correlation-matrix-analyzer": [
+        SmokeContract(
+            "skills/correlation-matrix-analyzer/scripts/analyze_correlations.py",
+            ("--help",),
+            expect_out=("usage:", "--portfolio"),
+        )
+    ],
+    "insider-trading-monitor": [
+        SmokeContract(
+            "skills/insider-trading-monitor/scripts/monitor_insiders.py",
+            ("--help",),
+            expect_out=("usage:", "--api-key"),
+        )
+    ],
+    "macro-indicator-dashboard": [
+        SmokeContract(
+            "skills/macro-indicator-dashboard/scripts/generate_dashboard.py",
+            ("--help",),
+            expect_out=("usage:", "--fred-api-key"),
+        )
+    ],
+    "relative-strength-momentum-scanner": [
+        SmokeContract(
+            "skills/relative-strength-momentum-scanner/scripts/screen_momentum_stocks.py",
+            ("--help",),
+            expect_out=("usage:", "--api-key"),
+        )
+    ],
+    "short-interest-analyzer": [
+        SmokeContract(
+            "skills/short-interest-analyzer/scripts/analyze_short_interest.py",
+            ("--help",),
+            expect_out=("usage:", "--api-key"),
+        )
+    ],
+    "swing-trade-setup-scanner": [
+        SmokeContract(
+            "skills/swing-trade-setup-scanner/scripts/scan_swing_setups.py",
+            ("--help",),
+            expect_out=("usage:", "--account"),
         )
     ],
     "ftd-detector": [

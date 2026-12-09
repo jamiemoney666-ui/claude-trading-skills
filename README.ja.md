@@ -222,6 +222,7 @@ portfolio パックには、仮説エクスポート時に必要な `edge-candid
 | **Exposure Coach** (`exposure-coach`) | Generate a one-page Market Posture summary with net exposure ceiling, growth-vs-value bias, participation breadth, and new-entry-allowed vs cash-priority recommendation by integrating signals from breadth, regime, and flow analysis skills. | `local_calculation` — | workflow_step | production |
 | **FTD Detector** (`ftd-detector`) | Detects Follow-Through Day (FTD) signals for market bottom confirmation using William O'Neil's methodology. | `fmp` **required** | standalone | production |
 | **IBD Distribution Day Monitor** (`ibd-distribution-day-monitor`) | Detect IBD-style Distribution Days for QQQ/SPY (close down at least 0.2% on higher volume), track 25-session expiration and 5% invalidation, count d5/d15/d25 clusters, classify market risk (NORMAL/CAUTION/HIGH/SEVERE), and emit TQQQ/QQQ... | `fmp` **required** | standalone | production |
+| **Macro Indicator Dashboard** (`macro-indicator-dashboard`) | Track 24 FRED macro indicators with trend sparklines and threshold alerts, classify the business-cycle phase (Early/Mid/Late/Recession) with evidence and a recession-risk gauge, and map it to sector tendencies. | `fred` **required**, `local_calculation` — | standalone | beta |
 | **Macro Regime Detector** (`macro-regime-detector`) | Detect structural macro regime transitions (1-2 year horizon) using cross-asset ratio analysis. | `yfinance` **required**, `fmp` optional | workflow_step | production |
 | **Market Breadth Analyzer** (`market-breadth-analyzer`) | Quantifies market breadth health using TraderMonty's public CSV data. | `public_csv` **required** | workflow_step | production |
 | **Market Environment Analysis** (`market-environment-analysis`) | Comprehensive market environment analysis and reporting tool. | `websearch` **required**, `chart_image` optional | workflow_step | production |
@@ -236,6 +237,7 @@ portfolio パックには、仮説エクスポート時に必要な `edge-candid
 
 | スキル | サマリ | 依存 | 運用ロール | ステータス |
 |---|---|---|---|---|
+| **Correlation Matrix Analyzer** (`correlation-matrix-analyzer`) | Measure portfolio correlations, clusters of holdings that move together, risk contributions versus capital weights, effective number of bets, diversification ratio and a 0-100 diversification score, with what-if analysis for a new holding. | `holdings_csv` optional, `fmp` **required**, `local_calculation` — | standalone | beta |
 | **Portfolio Manager** (`portfolio-manager`) | Comprehensive portfolio analysis using Alpaca MCP Server integration to fetch holdings and positions, then analyze asset allocation, risk metrics, individual stock positions, diversification, and generate rebalancing recommendations. | `alpaca` optional | workflow_step | production |
 | **US Undervalued Growth Screener** (`us-undervalued-growth-screener`) | Screen and rank US-listed small- and mid-cap undervalued-growth stocks with a generated stable-first FMP client, persistent SQLite cache, adaptive listing enumeration, FY1 estimate normalization, verified 20-day liquidity, deterministic four-lane discovery, forward same-basis valuation, standard and SBC-adjusted FCF, dilution, peer, cycle and LOE controls, strict final evaluation, prepublication audit, and a self-contained evidence bundle. | `fmp` _recommended_, `alternate_market_data` optional, `sec_edgar` **required**, `company_ir` **required**, `official_macro` **required**, `local_calculation` — | standalone | beta |
 
@@ -257,8 +259,10 @@ portfolio パックには、仮説エクスポート時に必要な `edge-candid
 | **Breakout Trade Planner** (`breakout-trade-planner`) | Generate Minervini-style breakout trade plans from VCP screener output with worst-case risk calculation, portfolio heat management, and Alpaca-compatible order templates (stop-limit bracket for pre-placement, limit bracket for post-confi... | `local_calculation` — | workflow_step | production |
 | **CANSLIM Screener** (`canslim-screener`) | Screen US stocks using William O'Neil's CANSLIM growth stock methodology. | `fmp` **required** | workflow_step | production |
 | **Finviz Screener** (`finviz-screener`) | Build and open FinViz screener URLs from natural language requests. | `finviz` optional | standalone | production |
+| **Relative Strength Momentum Scanner** (`relative-strength-momentum-scanner`) | Rank stocks with an IBD-style 1-99 RS Rating, sector-relative strength, RS-line new highs, momentum acceleration, Weinstein stage analysis, trend template checks and volume-confirmed breakout detection. | `fmp` **required**, `local_calculation` — | standalone | beta |
 | **Stockbee Exhaustion Hammer Screener** (`stockbee-exhaustion-hammer-screener`) | Screen US stocks for Stockbee-style selling-exhaustion hammer candidates using quality/liquidity gates, prior momentum, pullback depth, undercut/reclaim, hammer geometry, volume confirmation, market gate, and risk-distance filters. | `fmp` **required**, `prices_json` optional, `profiles_json` optional, `local_calculation` — | workflow_step | beta |
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | Screen US stocks for Stockbee-style 3-5 day momentum burst candidates using 4% breakout, dollar breakout, range expansion, volume expansion, setup quality, and risk-distance filters. | `fmp` **required**, `prices_json` optional, `local_calculation` — | workflow_step | beta |
+| **Swing Trade Setup Scanner** (`swing-trade-setup-scanner`) | Scan candidates for pullback, bull flag, inside day/NR7, tight-base and RSI(2) oversold setups, build a volume profile and produce entry, stop, 2R/3R targets, next resistance and position size. | `fmp` **required**, `local_calculation` — | standalone | beta |
 | **Theme Detector** (`theme-detector`) | Detect and analyze trending market themes across sectors. | `fmp` optional, `finviz` _recommended_ | workflow_step | production |
 | **VCP Intraday Entry** (`vcp-intraday-entry`) | Check a frozen daily VCP plan against completed US regular-session 5-minute bars and same-slot relative volume, as offline signal, replay or alert-only live checks. Never submits orders. | `snapshot_json` **required**, `planner_screener_json` optional | standalone | beta |
 | **VCP Screener** (`vcp-screener`) | Screen S&P 500 or all US-listed stocks for Mark Minervini's VCP and related bases, with a Focus List and breakouts-today flags. | `fmp` **required** | workflow_step | production |
@@ -313,11 +317,13 @@ portfolio パックには、仮説エクスポート時に必要な `edge-candid
 | スキル | サマリ | 依存 | 運用ロール | ステータス |
 |---|---|---|---|---|
 | **Earnings Trade Analyzer** (`earnings-trade-analyzer`) | Analyze recent post-earnings stocks using a 5-factor scoring system (Gap Size, Pre-Earnings Trend, Volume Trend, MA200 Position, MA50 Position). | `fmp` **required** | workflow_step | production |
+| **Insider Trading Monitor** (`insider-trading-monitor`) | Analyze SEC Form 4 insider transactions, keep open-market purchases and sales, detect insider buying and selling clusters, weight by role and holdings change, and score the insider signal. | `fmp` **required**, `local_calculation` — | standalone | beta |
 | **Institutional Flow Tracker** (`institutional-flow-tracker`) | Use this skill to track institutional investor ownership changes and portfolio flows using 13F filings data. | `fmp` **required** | standalone | production |
 | **Options Strategy Advisor** (`options-strategy-advisor`) | Options trading strategy analysis and simulation tool. | `fmp` optional | standalone | production |
 | **Pair Trade Screener** (`pair-trade-screener`) | Statistical arbitrage tool for identifying and analyzing pair trading opportunities. | `fmp` **required** | standalone | production |
 | **Parabolic Short Trade Planner** (`parabolic-short-trade-planner`) | Screen US equities for parabolic exhaustion patterns and generate conditional pre-market short plans, then evaluate intraday trigger fires from live 5-min bars. | `fmp` **required**, `alpaca` optional | standalone | production |
 | **PEAD Screener** (`pead-screener`) | Screen post-earnings gap-up stocks for PEAD (Post-Earnings Announcement Drift) patterns. | `fmp` **required** | workflow_step | production |
+| **Short Interest Analyzer** (`short-interest-analyzer`) | Combine FINRA consolidated short interest with FMP float and price data to measure SI % of float, days to cover and SI trend, label the short-covering situation and score short-squeeze potential. | `finra_short_interest` **required**, `fmp` **required** | standalone | beta |
 | **Stockbee Episodic Pivot Analyzer** (`stockbee-episodic-pivot-analyzer`) | Analyze Stockbee-style Day 1 Episodic Pivot candidates from earnings, guidance, M&A, FDA, analyst, contract, product, short-squeeze, and story/theme catalysts using catalyst quality, gap/range expansion, volume shock, neglect/revaluation context, liquidity, and EP-day-low risk. | `catalyst_events_json` **required**, `fmp` optional, `local_calculation` — | workflow_step | beta |
 
 ### メタ / 開発ツール（Meta）
@@ -434,6 +440,16 @@ Core + Satellite の主導線は上記の「おすすめの始め方」にまと
 - 無料ティア: 250リクエスト/日。無料プランが提供しないエンドポイントがあり、stock screener、経済カレンダー、13F 保有、一部の気配値エンドポイントを使うスキルは有料プランが必要です。詳細は [FMP プラン](docs/ja/getting-started.md#fmp-plans) と API 要件マトリクスを参照してください
 - 環境変数を設定: `export FMP_API_KEY=your_key_here`
 - または、プロンプト時にコマンドライン引数でキーを提供
+
+**FRED API（米連邦準備制度の経済データ）:**
+- 無料でその場で発行できるキー。毎分120リクエストまで
+- 登録: https://fred.stlouisfed.org/docs/api/api_key.html
+- 環境変数を設定: `export FRED_API_KEY=your_key_here`（または `--fred-api-key` で指定）
+- `macro-indicator-dashboard` で使用
+
+**FINRA空売り残高:**
+- FINRA Query APIの公開データセットで、キーは不要
+- `short-interest-analyzer` で使用（FINRAからダウンロードしたファイルは `--csv` でオフライン利用可）
 
 **Web検索（任意のバックエンド）:**
 - `websearch` を必要とするスキル（`market-news-analyst` や `market-environment-analysis` など）は、デフォルトで組み込みの WebSearch / WebFetch ツールを使います。そのまま使い続けても動作は変わりません

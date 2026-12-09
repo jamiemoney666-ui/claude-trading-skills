@@ -10,7 +10,7 @@ permalink: /ja/skill-catalog/
 # スキル一覧
 {: .no_toc }
 
-全78個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
+全84個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
 {: .fs-6 .fw-300 }
 
 > 検索は英語スキル名（"CANSLIM", "VCP", "FinViz"等）での検索を推奨します。日本語の部分一致検索は制限があります。
@@ -51,6 +51,7 @@ permalink: /ja/skill-catalog/
 | `breakout-trade-planner` | `workflow_step` | — |
 | `canslim-screener` | `workflow_step` | — |
 | `contrarian-setup-gate` | `workflow_step` | — |
+| `correlation-matrix-analyzer` | `standalone` | Analyzes a user-supplied portfolio on request. |
 | `cot-contrarian-detector` | `workflow_step` | — |
 | `crypto-regime-analyzer` | `standalone` | Provides an independent crypto regime assessment on demand. |
 | `data-quality-checker` | `standalone` | Runs directly against a document before publication or review. |
@@ -76,10 +77,12 @@ permalink: /ja/skill-catalog/
 | `futures-position-sizer` | `workflow_step` | — |
 | `fxmacrodata-calendar` | `standalone` | Fetches official macro calendar data directly for event-risk planning. |
 | `ibd-distribution-day-monitor` | `standalone` | Runs an independent distribution-day risk assessment for QQQ or SPY. |
+| `insider-trading-monitor` | `standalone` | Reviews Form 4 activity for named symbols or a market-wide scan on request. |
 | `institutional-flow-tracker` | `standalone` | Produces an independent institutional ownership and flow assessment on demand. |
 | `kanchi-dividend-review-monitor` | `workflow_step` | — |
 | `kanchi-dividend-sop` | `workflow_step` | — |
 | `kanchi-dividend-us-tax-accounting` | `workflow_step` | — |
+| `macro-indicator-dashboard` | `standalone` | Produces a self-contained weekly or monthly macro review from FRED data. |
 | `macro-regime-detector` | `workflow_step` | — |
 | `manifoldbt-backtester` | `research_only` | — |
 | `market-breadth-analyzer` | `workflow_step` | — |
@@ -95,9 +98,11 @@ permalink: /ja/skill-catalog/
 | `portfolio-manager` | `workflow_step` | — |
 | `position-sizer` | `workflow_step` | — |
 | `pre-trade-discipline-gate` | `workflow_step` | — |
+| `relative-strength-momentum-scanner` | `standalone` | Ranks a universe or profiles named stocks on demand; outputs are read directly by the user. |
 | `residual-edge-analyzer` | `research_only` | — |
 | `scenario-analyzer` | `workflow_step` | — |
 | `sector-analyst` | `workflow_step` | — |
+| `short-interest-analyzer` | `standalone` | Assesses short interest and squeeze potential for named symbols on request. |
 | `signal-postmortem` | `workflow_step` | — |
 | `skill-designer` | `internal_component` | — |
 | `skill-idea-miner` | `internal_component` | — |
@@ -109,6 +114,7 @@ permalink: /ja/skill-catalog/
 | `stockbee-momentum-burst-screener` | `workflow_step` | — |
 | `stockbee-setup-fluency-trainer` | `workflow_step` | — |
 | `strategy-pivot-designer` | `research_only` | — |
+| `swing-trade-setup-scanner` | `standalone` | Turns a user-supplied candidate list into trade plans on request. |
 | `technical-analyst` | `workflow_step` | — |
 | `theme-detector` | `workflow_step` | — |
 | `trade-hypothesis-ideator` | `workflow_step` | — |
@@ -134,6 +140,7 @@ permalink: /ja/skill-catalog/
 |--------|------|---------|
 | **CANSLIM Screener** | William O'NeilのCANSLIM手法で成長株を7コンポーネントスコアリング。四半期決算、年次成長、新高値、需給、リーダーシップ、機関投資家、市場方向を分析 | <span class="badge badge-api">FMP必須</span> |
 | **VCP Screener** | Mark MinerviniのVolatility Contraction Pattern を、S&P 500 か米国の上場株全体から検出。広い候補の層（ゆるめた VCP、カップ・ウィズ・ハンドル、急騰後の短いベース）、先に見る Focus List、今日の上抜けの表を出し、Finviz のチャートの URL も付く | <span class="badge badge-api">FMP必須</span> |
+| **[Relative Strength Momentum Scanner]({{ '/ja/skills/relative-strength-momentum-scanner/' | relative_url }})** | ユニバース内で順位付けするIBD流RSレーティング（1-99）、セクター内相対強度、RSラインの新高値（ブルードット）、モメンタムの加速・減速、ワインスタインのステージ分析、トレンドテンプレート、出来高を伴うブレイクアウト検出 | <span class="badge badge-api">FMP必須</span> |
 | **Stockbee Momentum Burst Screener** | Stockbee型の短期モメンタムバースト候補をスクリーニング。4%ブレイクアウト、ドルブレイクアウト、レンジ拡大トリガーをセットアップ品質・リスク幅で0-100点（A/B/Watch）評価。候補生成専用で technical-analyst / position-sizer に接続 | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">ローカルJSON任意</span> |
 | **[Stockbee Exhaustion Hammer Screener]({{ '/ja/skills/stockbee-exhaustion-hammer-screener/' | relative_url }})** | Stockbee型の売り枯れハンマー候補をスクリーニング。流動性、直前モメンタム、押し目の深さ、undercut/reclaim、長い下ヒゲ、終値位置、ストップまでのリスクを評価する候補生成専用スキル | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">ローカルJSON任意</span> |
 | **Finviz Screener** | 自然言語（日本語/英語）でFinVizスクリーニング条件を構築。500以上のフィルターコードに対応し、Chromeで結果を表示。**テーマクロス検索**（30以上のテーマ × 268サブテーマ）で「AI × 物流」「データセンター × 電力」等のナラティブベース検索が可能 | <span class="badge badge-optional">FINVIZ任意</span> |
@@ -144,6 +151,8 @@ permalink: /ja/skill-catalog/
 | **PEAD Screener** | 決算ギャップアップ銘柄のPost-Earnings Announcement Drift パターンを週足分析。MONITORING→SIGNAL_READY→BREAKOUTのステージ管理 | <span class="badge badge-api">FMP必須</span> |
 | **FTD Detector** | William O'Neilの手法でFollow-Through Day シグナルを検出。市場底打ち確認のためのデュアルインデックス追跡 | <span class="badge badge-api">FMP必須</span> |
 | **Institutional Flow Tracker** | 13F SEC提出書類で機関投資家の蓄積・分配パターンを追跡。スーパーインベスター重み付き品質フレームワーク | <span class="badge badge-api">FMP必須</span> |
+| **[Short Interest Analyzer]({{ '/ja/skills/short-interest-analyzer/' | relative_url }})** | FINRAの統合空売り残高とFMPの浮動株・株価を組み合わせ、浮動株比空売り比率、カバー日数、報告ごとの残高推移、買い戻し状況ラベル、0-100のスクイーズ可能性スコアを算出 | <span class="badge badge-api">FMP必須</span> <span class="badge badge-free">FINRA（キー不要）</span> |
+| **[Insider Trading Monitor]({{ '/ja/skills/insider-trading-monitor/' | relative_url }})** | SEC Form 4の市場内売買に絞った分析。複数インサイダーのクラスター買い検出、CEO/CFOなど役職による重み付け、保有株に対する規模、-100〜+100のインサイダーシグナルスコア。インサイダーAPIは有料FMPプランが必要な場合あり | <span class="badge badge-api">FMP必須</span> |
 
 ---
 
@@ -159,6 +168,7 @@ permalink: /ja/skill-catalog/
 | **[Market Breadth Analyzer]({{ '/ja/skills/market-breadth-analyzer/' | relative_url }})** | TraderMontyの公開CSVデータで6コンポーネントスコアリング（0-100）の市場幅評価 | <span class="badge badge-free">API不要</span> |
 | **Uptrend Analyzer** | 約2,800銘柄・11セクターの上昇トレンド比率を5コンポーネント複合スコアで診断 | <span class="badge badge-free">API不要</span> |
 | **Macro Regime Detector** | クロスアセット比率分析で構造的マクロレジーム転換（1-2年ホライズン）を検出 | <span class="badge badge-optional">FMP任意</span> |
+| **[Macro Indicator Dashboard]({{ '/ja/skills/macro-indicator-dashboard/' | relative_url }})** | FREDの24指標（金利・インフレ・雇用・成長・信用・センチメント）をスパークラインと設定可能なアラートで追跡。投票方式で景気サイクル（初期・中期・後期・景気後退）を根拠付きで判定し、景気後退リスクとセクターへの示唆を提示 | <span class="badge badge-free">API不要</span> <span class="badge badge-free">FREDキー（無料）</span> |
 | **[US Market Bubble Detector]({{ '/ja/skills/us-market-bubble-detector/' | relative_url }})** | ミンスキー/キンドルバーガーフレームワークの8指標バブルメーター。ステージ別プレイブック付き | <span class="badge badge-free">API不要</span> |
 | **Market Top Detector** | O'NeilのDistribution Days、MinerviniのLeading Stock劣化、Defensive Rotationで天井確率を検出 | <span class="badge badge-api">FMP必須</span> |
 | **[IBD Distribution Day Monitor]({{ '/ja/skills/ibd-distribution-day-monitor/' | relative_url }})** | QQQ/SPYのIBD式Distribution Dayを日次検出。25セッション失効・5%上昇無効化を追跡し、d5/d15/d25クラスタからNORMAL/CAUTION/HIGH/SEVERE判定とTQQQ/QQQエクスポージャ推奨を生成 | <span class="badge badge-api">FMP必須</span> |
@@ -193,6 +203,7 @@ permalink: /ja/skill-catalog/
 |--------|------|---------|
 | **[Exit Manager]({{ '/ja/skills/exit-manager/' | relative_url }})** | 保存した買いポジションの決済ルールを評価し、発注せずに判定と理由を出力。 | <span class="badge badge-free">API不要</span> |
 | **Portfolio Manager** | Alpaca MCP Serverでリアルタイム保有データを取得。資産配分、リスク指標、HOLD/ADD/TRIM/SELL推奨を生成 | <span class="badge badge-optional">Alpaca任意</span> |
+| **[Correlation Matrix Analyzer]({{ '/ja/skills/correlation-matrix-analyzer/' | relative_url }})** | ポートフォリオの相関行列、連動する保有銘柄のクラスター、隠れた集中（資本配分とリスク寄与の比較）、実効的な独立ベット数、分散比率、ベータ、0-100の分散スコアを算出。新規銘柄を加えた場合の変化も試算 | <span class="badge badge-api">FMP必須</span> |
 | **[Trader Memory Core]({{ '/ja/skills/trader-memory-core/' | relative_url }})** | 投資仮説のライフサイクルを永続追跡。スクリーナー出力をIDEAとして登録し、ENTRY_READY→ACTIVE→CLOSEDのステート遷移、ポジションサイジング付与、レビュースケジュール、MAE/MFE付きポストモーテム生成をサポート | <span class="badge badge-optional">FMP任意</span> |
 | **[Trade Performance Coach]({{ '/ja/skills/trade-performance-coach/' | relative_url }})** | クローズドトレード・部分クローズ・月次集計をプロセス／リスク／執行／行動パターン／レビュー品質の5軸でレビューし、OK/WARN/REVIEW_REQUIRED/RULE_VIOLATION/COOL_DOWN の verdict と次セッション運用ルール、人間判断ゲートを生成するポストトレードコーチ。Beta。 | <span class="badge badge-free">API不要</span> |
 | **[Drawdown Circuit Breaker]({{ '/ja/skills/drawdown-circuit-breaker/' | relative_url }})** | trader-memory-coreの状態を読み、実現損益・連敗・週次/月次ドローダウンから TRADING_ALLOWED / COOLDOWN / HALTED を返す口座レベルの新規リスクゲート | <span class="badge badge-free">API不要</span> |
@@ -201,6 +212,7 @@ permalink: /ja/skill-catalog/
 | **[Futures Position Sizer]({{ '/ja/skills/futures-position-sizer/' | relative_url }})** | 方向・エントリー・ストップから先物のコントラクト数を計算。検証済みの23銘柄契約仕様テーブル（乗数・ティックサイズ・ティック価値）を使用し、明示フラグまたはcontrarian-setup-gateのREADY_FOR_PLAN引き継ぎに対応。Beta。オフラインで動作 | <span class="badge badge-free">API不要</span> |
 | **[Volatility Target Sizer]({{ '/ja/skills/volatility-target-sizer/' | relative_url }})** | 利用者が用意した価格 CSV から、目標ボラティリティに合わせた保有比率と売買数量を計算。上限、売買不要バンド、任意のトレンド倍率、固定ウェイトのポートフォリオモードを備える。保有比率の算術のみで、すべてのパラメータは利用者の入力。ローカル計算のみ | <span class="badge badge-free">API不要</span> |
 | **[Breakout Trade Planner]({{ '/ja/skills/breakout-trade-planner/' | relative_url }})** | VCPスクリーナー出力からミネルヴィニ式ブレイクアウトトレードプランを生成。worst-case entryベースのGate、stop-limit bracketテンプレート（pre_place / post_confirm）、ポートフォリオヒート管理 | <span class="badge badge-free">API不要</span> |
+| **[Swing Trade Setup Scanner]({{ '/ja/skills/swing-trade-setup-scanner/' | relative_url }})** | 20EMA/50SMAへの押し目、ブルフラッグ、インサイドデイ/NR7、タイトベース、RSI(2)売られ過ぎの各セットアップを検出。出来高プロファイルの水準と、エントリー・ストップ・2R/3R目標・次の抵抗・リスクリワード・ポジションサイズを含むトレードプランを生成 | <span class="badge badge-api">FMP必須</span> |
 | **[VCP Intraday Entry]({{ '/ja/skills/vcp-intraday-entry/' | relative_url }})** | 凍結した日足の VCP プランを、確定済みの米国 5 分足と同じ時間枠の相対出来高で確認します（ピボット超えの終値、レンジ上位 40%、RVOL 1.5 倍以上）。オフラインの signal と replay、アラートのみの live モードがあり、発注はしません。Beta | <span class="badge badge-free">API不要</span> |
 | **[Parabolic Short Trade Planner]({{ '/ja/skills/parabolic-short-trade-planner/' | relative_url }})** | Parabolic Short 候補の日次スクリーナー（5因子加重スコア）と寄り前プラン生成器。候補ごとに3種類のトリガー（5min ORL ブレイク / First Red 5-min / VWAP fail）を条件付きプランとして出力。Alpaca ETB-only ショート確認は `requests` 直叩き（SDK 非依存）、SEC Rule 201 SSR トラッカー、blocking / advisory 分離型 manual confirmation | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">Alpaca任意</span> |
 | **[Exposure Coach]({{ '/ja/skills/exposure-coach/' | relative_url }})** | ブレッド、レジーム、トップリスク、フローの各スキル出力を統合し、エクスポージャー上限（0-100%）、グロース/バリュー傾斜、NEW_ENTRY_ALLOWED / REDUCE_ONLY / CASH_PRIORITY推奨を含むマーケットポスチャーサマリーを生成 | <span class="badge badge-free">API不要</span> |
@@ -265,6 +277,8 @@ permalink: /ja/skill-catalog/
 - **CANSLIM Screener** - O'Neilの手法で成長株をスコアリング
 - **VCP Screener** - Minerviniのボラティリティ収縮パターンを検出
 - **FinViz Screener** - 自然言語で自由にグロース条件を指定
+- **[Relative Strength Momentum Scanner]({{ '/ja/skills/relative-strength-momentum-scanner/' | relative_url }})** - RSレーティング上位銘柄、ステージ、出来高を伴うブレイクアウト
+- **[Swing Trade Setup Scanner]({{ '/ja/skills/swing-trade-setup-scanner/' | relative_url }})** - 押し目・フラッグ・タイトベースのエントリー、ストップ、目標、サイズ
 
 ### 配当収入がほしい
 
@@ -280,6 +294,7 @@ permalink: /ja/skill-catalog/
 - **Sector Analyst** - セクターローテーションのパターンを評価
 - **Market Environment Analysis** - グローバルマクロの包括的ブリーフィング
 - **Uptrend Analyzer** - 上昇トレンド比率で市場幅の健全性を定量化
+- **[Macro Indicator Dashboard]({{ '/ja/skills/macro-indicator-dashboard/' | relative_url }})** - FREDのマクロデータ、景気サイクル判定、景気後退リスク
 
 ### テーマ投資をしたい
 
@@ -301,6 +316,7 @@ permalink: /ja/skill-catalog/
 ### ポートフォリオを管理したい
 
 - **Portfolio Manager** - リアルタイム保有分析とリバランス推奨
+- **[Correlation Matrix Analyzer]({{ '/ja/skills/correlation-matrix-analyzer/' | relative_url }})** - 保有銘柄が実際にどれだけ分散されているか
 - **[Position Sizer]({{ '/ja/skills/position-sizer/' | relative_url }})** - リスクベースのポジションサイズ計算
 - **[Futures Position Sizer]({{ '/ja/skills/futures-position-sizer/' | relative_url }})** - 乗数とティック価値を考慮した先物コントラクト数の計算
 - **[Volatility Target Sizer]({{ '/ja/skills/volatility-target-sizer/' | relative_url }})** - 選んだ目標ボラティリティに合わせた保有比率と売買数量の計算（利用者の CSV、算術のみ）
@@ -312,6 +328,7 @@ permalink: /ja/skill-catalog/
 
 | スキル | FMP | FINVIZ Elite | Alpaca |
 |-------|-----|--------------|--------|
+| Correlation Matrix Analyzer | 必須 | - | - |
 | Exit Manager | - | - | - |
 | Backtest Expert | - | - | - |
 | Breadth Chart Analyst | - | - | - |
@@ -342,10 +359,12 @@ permalink: /ja/skill-catalog/
 | FTD Detector | 必須 | - | - |
 | Futures Position Sizer | - | - | - |
 | IBD Distribution Day Monitor | 必須 | - | - |
+| Insider Trading Monitor | 必須 | - | - |
 | Institutional Flow Tracker | 必須 | - | - |
 | Kanchi Dividend Review Monitor | 推奨 | - | - |
 | Kanchi Dividend SOP | 推奨 | - | - |
 | Kanchi Dividend US Tax Accounting | - | - | - |
+| Macro Indicator Dashboard | - | - | - |
 | Macro Regime Detector | 任意 | - | - |
 | manifoldbt Backtester | - | - | - |
 | Market Breadth Analyzer | - | - | - |
@@ -361,9 +380,11 @@ permalink: /ja/skill-catalog/
 | Portfolio Manager | - | - | 任意 |
 | Position Sizer | - | - | - |
 | Pre-Trade Discipline Gate | - | - | - |
+| Relative Strength Momentum Scanner | 必須 | - | - |
 | Residual Edge Analyzer | - | - | - |
 | Scenario Analyzer | - | - | - |
 | Sector Analyst | - | - | - |
+| Short Interest Analyzer | 必須 | - | - |
 | Signal Postmortem | 任意 | - | - |
 | Skill Designer | - | - | - |
 | Skill Idea Miner | - | - | - |
@@ -375,6 +396,7 @@ permalink: /ja/skill-catalog/
 | Stockbee Momentum Burst Screener | 必須 | - | - |
 | Stockbee Setup Fluency Trainer | 任意 | - | - |
 | Strategy Pivot Designer | - | - | - |
+| Swing Trade Setup Scanner | 必須 | - | - |
 | Technical Analyst | 任意 | - | - |
 | Theme Detector | 任意 | 推奨 | - |
 | Trade Hypothesis Ideator | - | - | - |
