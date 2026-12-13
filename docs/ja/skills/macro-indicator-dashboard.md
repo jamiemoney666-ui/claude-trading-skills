@@ -3,7 +3,7 @@ layout: default
 title: "Macro Indicator Dashboard"
 grand_parent: 日本語
 parent: スキルガイド
-nav_order: 44
+nav_order: 45
 lang_peer: /en/skills/macro-indicator-dashboard/
 permalink: /ja/skills/macro-indicator-dashboard/
 generated: true

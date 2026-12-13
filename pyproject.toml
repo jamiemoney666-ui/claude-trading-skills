@@ -103,6 +103,7 @@ testpaths = [
     "skills/edge-signal-aggregator/scripts/tests",
     "skills/edge-strategy-designer/scripts/tests",
     "skills/edge-strategy-reviewer/scripts/tests",
+    "skills/equity-trading-bot/scripts/tests",
     "skills/exit-manager/scripts/tests",
     "skills/exposure-coach/scripts/tests",
     "skills/finviz-screener/scripts/tests",

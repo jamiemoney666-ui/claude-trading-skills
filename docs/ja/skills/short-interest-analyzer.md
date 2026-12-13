@@ -3,7 +3,7 @@ layout: default
 title: "Short Interest Analyzer"
 grand_parent: 日本語
 parent: スキルガイド
-nav_order: 61
+nav_order: 62
 lang_peer: /en/skills/short-interest-analyzer/
 permalink: /ja/skills/short-interest-analyzer/
 generated: true

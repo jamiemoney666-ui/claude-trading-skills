@@ -1,0 +1,621 @@
+#!/usr/bin/env python3
+"""Equity Trading Bot: scan US stocks, buy breakouts, protect every entry with a stop loss.
+
+One run = one pass:
+  1. Read the Alpaca account, clock, open positions and open orders.
+  2. Fetch daily bars for the universe (Alpaca market data, or an offline --bars-json file).
+  3. Score each symbol with a long-only trend + breakout rule set.
+  4. Size each candidate by fixed-fractional risk (entry - stop) with position caps.
+  5. Build bracket orders (market entry + stop-loss leg + optional take-profit leg).
+  6. Write a JSON + Markdown report; submit orders ONLY with --execute.
+
+Safety defaults:
+  * Dry run unless --execute is passed.
+  * Paper trading unless ALPACA_PAPER=false AND --live AND --confirm-live "I UNDERSTAND".
+  * Every order carries a stop-loss leg held at the broker (GTC), so the stop
+    survives if this script stops running.
+  * Daily-loss kill switch, max open positions, max new positions per run,
+    max position size and buying-power checks.
+
+Environment:
+  ALPACA_API_KEY, ALPACA_SECRET_KEY, ALPACA_PAPER (default "true")
+
+Run a pass every trading day (e.g. 15-30 minutes after the open) with cron/launchd.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+REQUEST_TIMEOUT_SECONDS = 30
+PAPER_TRADING_URL = "https://paper-api.alpaca.markets"
+LIVE_TRADING_URL = "https://api.alpaca.markets"
+DATA_URL = "https://data.alpaca.markets"
+LIVE_CONFIRMATION_PHRASE = "I UNDERSTAND"
+
+# Liquid large caps across sectors. Override with --symbols or --universe-file.
+DEFAULT_UNIVERSE = [
+    "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "AVGO", "TSLA", "AMD", "ORCL",
+    "CRM", "ADBE", "NFLX", "INTC", "QCOM", "TXN", "AMAT", "MU", "NOW", "PANW",
+    "JPM", "BAC", "WFC", "GS", "MS", "V", "MA", "AXP", "BLK", "SCHW",
+    "UNH", "LLY", "JNJ", "ABBV", "MRK", "PFE", "TMO", "ABT", "ISRG", "VRTX",
+    "XOM", "CVX", "COP", "SLB", "CAT", "DE", "GE", "HON", "UNP", "RTX",
+    "COST", "WMT", "HD", "LOW", "MCD", "NKE", "SBUX", "PG", "KO", "PEP",
+]  # fmt: skip
+
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class BotConfig:
+    # Strategy
+    breakout_lookback: int = 20
+    fast_sma: int = 50
+    slow_sma: int = 200
+    atr_period: int = 14
+    volume_avg_period: int = 50
+    min_volume_ratio: float = 1.5
+    max_extension_pct: float = 20.0  # max % above fast SMA (avoid chasing)
+    min_price: float = 10.0
+    min_avg_dollar_volume: float = 20_000_000.0
+    momentum_period: int = 63  # ranking: ~3-month rate of change
+    # Stop / target
+    atr_stop_multiple: float = 2.0
+    max_stop_pct: float = 8.0  # stop never further than this % below entry
+    min_stop_pct: float = 2.0  # stop never closer than this % below entry
+    reward_risk: float = 3.0  # take-profit at N x risk; 0 disables take-profit
+    # Risk / portfolio
+    risk_per_trade_pct: float = 1.0
+    max_position_pct: float = 10.0
+    max_open_positions: int = 8
+    max_new_positions: int = 3
+    daily_loss_limit_pct: float = 3.0
+
+    @property
+    def min_bars(self) -> int:
+        return (
+            max(self.slow_sma, self.volume_avg_period, self.momentum_period, self.breakout_lookback)
+            + 1
+        )
+
+
+class BotError(Exception):
+    """Raised for configuration or broker errors that should stop the run."""
+
+
+# ---------------------------------------------------------------------------
+# Indicators (pure functions over oldest->newest lists)
+# ---------------------------------------------------------------------------
+
+
+def sma(values: list[float], period: int) -> float | None:
+    if period <= 0 or len(values) < period:
+        return None
+    return sum(values[-period:]) / period
+
+
+def atr(bars: list[dict], period: int) -> float | None:
+    """Wilder's Average True Range."""
+    if len(bars) < period + 1:
+        return None
+    trs = []
+    for prev, cur in zip(bars[:-1], bars[1:]):
+        trs.append(max(cur["h"] - cur["l"], abs(cur["h"] - prev["c"]), abs(cur["l"] - prev["c"])))
+    value = sum(trs[:period]) / period
+    for tr in trs[period:]:
+        value = (value * (period - 1) + tr) / period
+    return value
+
+
+# ---------------------------------------------------------------------------
+# Signal evaluation
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Signal:
+    symbol: str
+    passed: bool
+    reasons: list[str] = field(default_factory=list)
+    close: float | None = None
+    stop: float | None = None
+    take_profit: float | None = None
+    atr: float | None = None
+    momentum_pct: float | None = None
+    volume_ratio: float | None = None
+
+
+def compute_stop(entry: float, atr_value: float, cfg: BotConfig) -> float:
+    """ATR stop clamped between min_stop_pct and max_stop_pct below entry."""
+    atr_stop = entry - cfg.atr_stop_multiple * atr_value
+    widest = entry * (1 - cfg.max_stop_pct / 100)
+    tightest = entry * (1 - cfg.min_stop_pct / 100)
+    return round(min(max(atr_stop, widest), tightest), 2)
+
+
+def evaluate_symbol(symbol: str, bars: list[dict], cfg: BotConfig) -> Signal:
+    sig = Signal(symbol=symbol, passed=False)
+    if len(bars) < cfg.min_bars:
+        sig.reasons.append(f"insufficient history ({len(bars)} < {cfg.min_bars} bars)")
+        return sig
+
+    closes = [b["c"] for b in bars]
+    volumes = [b["v"] for b in bars]
+    last = bars[-1]
+    close = last["c"]
+    sig.close = close
+
+    fast = sma(closes, cfg.fast_sma)
+    slow = sma(closes, cfg.slow_sma)
+    avg_vol = sma(volumes[:-1], cfg.volume_avg_period)
+    atr_value = atr(bars, cfg.atr_period)
+    prior_high = max(b["h"] for b in bars[-cfg.breakout_lookback - 1 : -1])
+    past_close = closes[-cfg.momentum_period - 1]
+
+    sig.atr = round(atr_value, 4) if atr_value else None
+    sig.momentum_pct = round((close / past_close - 1) * 100, 2) if past_close else None
+    sig.volume_ratio = round(last["v"] / avg_vol, 2) if avg_vol else None
+
+    checks = [
+        (close >= cfg.min_price, f"price {close:.2f} < min {cfg.min_price}"),
+        (
+            avg_vol is not None and avg_vol * close >= cfg.min_avg_dollar_volume,
+            "average dollar volume below minimum",
+        ),
+        (
+            fast is not None and slow is not None and close > fast > slow,
+            "trend filter failed (need close > SMA50 > SMA200)",
+        ),
+        (
+            close > prior_high,
+            f"no breakout (close {close:.2f} <= {cfg.breakout_lookback}-day high {prior_high:.2f})",
+        ),
+        (
+            sig.volume_ratio is not None and sig.volume_ratio >= cfg.min_volume_ratio,
+            f"volume ratio {sig.volume_ratio} < {cfg.min_volume_ratio}",
+        ),
+        (
+            fast is not None and (close / fast - 1) * 100 <= cfg.max_extension_pct,
+            f"over-extended (> {cfg.max_extension_pct}% above SMA{cfg.fast_sma})",
+        ),
+        (atr_value is not None and atr_value > 0, "ATR unavailable"),
+    ]
+    for ok, reason in checks:
+        if not ok:
+            sig.reasons.append(reason)
+    if sig.reasons:
+        return sig
+
+    sig.passed = True
+    sig.stop = compute_stop(close, atr_value, cfg)
+    if cfg.reward_risk > 0:
+        sig.take_profit = round(close + cfg.reward_risk * (close - sig.stop), 2)
+    sig.reasons.append("trend + breakout + volume confirmed")
+    return sig
+
+
+# ---------------------------------------------------------------------------
+# Sizing and orders
+# ---------------------------------------------------------------------------
+
+
+def size_position(
+    equity: float, entry: float, stop: float, cash_available: float, cfg: BotConfig
+) -> tuple[int, str]:
+    """Return (shares, limiting_factor). Whole shares only (bracket orders need them)."""
+    risk_per_share = entry - stop
+    if risk_per_share <= 0 or entry <= 0:
+        return 0, "invalid stop"
+    by_risk = math.floor(equity * cfg.risk_per_trade_pct / 100 / risk_per_share)
+    by_position = math.floor(equity * cfg.max_position_pct / 100 / entry)
+    by_cash = math.floor(max(cash_available, 0) / entry)
+    limits = [("risk", by_risk), ("max_position_pct", by_position), ("buying_power", by_cash)]
+    factor, shares = min(limits, key=lambda item: item[1])
+    return max(shares, 0), factor
+
+
+def build_order(symbol: str, shares: int, stop: float, take_profit: float | None) -> dict:
+    order = {
+        "symbol": symbol,
+        "qty": str(shares),
+        "side": "buy",
+        "type": "market",
+        "time_in_force": "gtc",
+        "stop_loss": {"stop_price": f"{stop:.2f}"},
+        "client_order_id": f"etb-{symbol}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}",
+    }
+    if take_profit:
+        order["order_class"] = "bracket"
+        order["take_profit"] = {"limit_price": f"{take_profit:.2f}"}
+    else:
+        order["order_class"] = "oto"
+    return order
+
+
+# ---------------------------------------------------------------------------
+# Alpaca client (stdlib only)
+# ---------------------------------------------------------------------------
+
+
+class AlpacaClient:
+    def __init__(self, api_key: str, secret_key: str, paper: bool = True):
+        self.trading_url = PAPER_TRADING_URL if paper else LIVE_TRADING_URL
+        self.paper = paper
+        self._headers = {
+            "APCA-API-KEY-ID": api_key,
+            "APCA-API-SECRET-KEY": secret_key,
+            "Accept": "application/json",
+        }
+
+    def _request(self, method: str, url: str, body: dict | None = None):
+        data = json.dumps(body).encode() if body is not None else None
+        headers = dict(self._headers)
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_SECONDS) as resp:
+                return json.loads(resp.read().decode() or "null")
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode(errors="replace")[:300]
+            raise BotError(
+                f"Alpaca {method} {urllib.parse.urlparse(url).path} -> HTTP {exc.code}: {detail}"
+            ) from exc
+        except urllib.error.URLError as exc:
+            raise BotError(f"Alpaca request failed: {exc.reason}") from exc
+
+    def get_account(self) -> dict:
+        return self._request("GET", f"{self.trading_url}/v2/account")
+
+    def get_clock(self) -> dict:
+        return self._request("GET", f"{self.trading_url}/v2/clock")
+
+    def get_positions(self) -> list[dict]:
+        return self._request("GET", f"{self.trading_url}/v2/positions")
+
+    def get_open_orders(self) -> list[dict]:
+        return self._request("GET", f"{self.trading_url}/v2/orders?status=open&limit=500")
+
+    def submit_order(self, order: dict) -> dict:
+        return self._request("POST", f"{self.trading_url}/v2/orders", order)
+
+    def get_daily_bars(
+        self, symbols: list[str], days: int, feed: str = "iex"
+    ) -> dict[str, list[dict]]:
+        start = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
+        out: dict[str, list[dict]] = {s: [] for s in symbols}
+        for i in range(0, len(symbols), 100):
+            chunk = symbols[i : i + 100]
+            token = None
+            while True:
+                params = {
+                    "symbols": ",".join(chunk),
+                    "timeframe": "1Day",
+                    "start": start,
+                    "limit": "10000",
+                    "adjustment": "split",
+                    "feed": feed,
+                }
+                if token:
+                    params["page_token"] = token
+                payload = self._request(
+                    "GET", f"{DATA_URL}/v2/stocks/bars?{urllib.parse.urlencode(params)}"
+                )
+                for sym, bars in (payload.get("bars") or {}).items():
+                    out.setdefault(sym, []).extend(bars)
+                token = payload.get("next_page_token")
+                if not token:
+                    break
+        return out
+
+
+# ---------------------------------------------------------------------------
+# Bot pass
+# ---------------------------------------------------------------------------
+
+
+def run_bot(
+    client,
+    universe: list[str],
+    cfg: BotConfig,
+    execute: bool = False,
+    bars_by_symbol: dict[str, list[dict]] | None = None,
+    require_market_open: bool = True,
+) -> dict:
+    account = client.get_account()
+    if account.get("trading_blocked") or account.get("account_blocked"):
+        raise BotError("Alpaca account is blocked from trading")
+    equity = float(account["equity"])
+    last_equity = float(account.get("last_equity") or equity)
+    buying_power = float(account.get("buying_power") or account.get("cash") or 0)
+
+    positions = client.get_positions()
+    open_orders = client.get_open_orders()
+    held = {p["symbol"] for p in positions}
+    pending = {o["symbol"] for o in open_orders if o.get("side") == "buy"}
+    clock = client.get_clock()
+
+    report = {
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "mode": "execute" if execute else "dry_run",
+        "paper": getattr(client, "paper", True),
+        "account": {"equity": equity, "last_equity": last_equity, "buying_power": buying_power},
+        "market_open": bool(clock.get("is_open")),
+        "open_positions": sorted(held),
+        "config": asdict(cfg),
+        "halted": None,
+        "candidates": [],
+        "orders": [],
+        "rejected": [],
+    }
+
+    daily_pnl_pct = (equity / last_equity - 1) * 100 if last_equity else 0.0
+    report["account"]["daily_pnl_pct"] = round(daily_pnl_pct, 2)
+    if daily_pnl_pct <= -cfg.daily_loss_limit_pct:
+        report["halted"] = (
+            f"daily loss {daily_pnl_pct:.2f}% hit kill switch (-{cfg.daily_loss_limit_pct}%)"
+        )
+        return report
+    slots = min(cfg.max_new_positions, cfg.max_open_positions - len(held | pending))
+    if slots <= 0:
+        report["halted"] = (
+            f"max open positions reached ({len(held | pending)}/{cfg.max_open_positions})"
+        )
+        return report
+    if execute and require_market_open and not clock.get("is_open"):
+        report["halted"] = "market is closed; rerun during regular hours or pass --allow-closed"
+        return report
+
+    scan = [s for s in universe if s not in held and s not in pending]
+    if bars_by_symbol is None:
+        bars_by_symbol = client.get_daily_bars(scan, days=int(cfg.min_bars * 1.6) + 30)
+
+    signals = [evaluate_symbol(s, bars_by_symbol.get(s, []), cfg) for s in scan]
+    passed = sorted(
+        (s for s in signals if s.passed), key=lambda s: s.momentum_pct or 0, reverse=True
+    )
+    report["candidates"] = [asdict(s) for s in passed]
+    report["rejected"] = [
+        {"symbol": s.symbol, "reasons": s.reasons} for s in signals if not s.passed
+    ]
+
+    cash_left = buying_power
+    for sig in passed:
+        if len(report["orders"]) >= slots:
+            break
+        shares, factor = size_position(equity, sig.close, sig.stop, cash_left, cfg)
+        if shares < 1:
+            report["rejected"].append(
+                {"symbol": sig.symbol, "reasons": [f"0 shares after sizing ({factor})"]}
+            )
+            continue
+        order = build_order(sig.symbol, shares, sig.stop, sig.take_profit)
+        entry = {
+            "symbol": sig.symbol,
+            "shares": shares,
+            "est_entry": sig.close,
+            "stop": sig.stop,
+            "take_profit": sig.take_profit,
+            "risk_dollars": round(shares * (sig.close - sig.stop), 2),
+            "position_value": round(shares * sig.close, 2),
+            "sizing_limited_by": factor,
+            "order": order,
+            "status": "planned",
+        }
+        if execute:
+            try:
+                resp = client.submit_order(order)
+                entry["status"] = "submitted"
+                entry["broker_order_id"] = resp.get("id")
+            except BotError as exc:
+                entry["status"] = "failed"
+                entry["error"] = str(exc)
+        report["orders"].append(entry)
+        cash_left -= shares * sig.close
+    return report
+
+
+# ---------------------------------------------------------------------------
+# Reporting
+# ---------------------------------------------------------------------------
+
+
+def render_markdown(report: dict) -> str:
+    acct = report["account"]
+    lines = [
+        f"# Equity Trading Bot Run — {report['generated_at']}",
+        "",
+        f"- **Mode:** {report['mode']} ({'paper' if report['paper'] else 'LIVE'})",
+        f"- **Equity:** ${acct['equity']:,.2f} (today {acct.get('daily_pnl_pct', 0):+.2f}%)",
+        f"- **Market open:** {report['market_open']}",
+        f"- **Open positions:** {', '.join(report['open_positions']) or 'none'}",
+    ]
+    if report["halted"]:
+        lines += ["", f"**Halted:** {report['halted']}"]
+    lines += ["", "## Orders", ""]
+    if report["orders"]:
+        lines += [
+            "| Symbol | Shares | Est. Entry | Stop | Take Profit | Risk $ | Status |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for o in report["orders"]:
+            tp = f"{o['take_profit']:.2f}" if o["take_profit"] else "-"
+            lines.append(
+                f"| {o['symbol']} | {o['shares']} | {o['est_entry']:.2f} | {o['stop']:.2f} | {tp} "
+                f"| {o['risk_dollars']:,.2f} | {o['status']} |"
+            )
+    else:
+        lines.append("No orders this run.")
+    lines += ["", f"## Candidates ({len(report['candidates'])})", ""]
+    for c in report["candidates"]:
+        lines.append(
+            f"- **{c['symbol']}** close {c['close']:.2f}, stop {c['stop']:.2f}, "
+            f"63d momentum {c['momentum_pct']}%, volume x{c['volume_ratio']}"
+        )
+    lines += [
+        "",
+        "_Stops are held at the broker as GTC legs. Entry is a market order, so the fill can differ "
+        "from the estimated entry. This is not investment advice._",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def write_reports(report: dict, output_dir: Path) -> tuple[Path, Path]:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M%S")
+    json_path = output_dir / f"equity_trading_bot_run_{stamp}.json"
+    md_path = output_dir / f"equity_trading_bot_run_{stamp}.md"
+    json_path.write_text(json.dumps(report, indent=2))
+    md_path.write_text(render_markdown(report))
+    return json_path, md_path
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+
+def parse_args(argv=None) -> argparse.Namespace:
+    p = argparse.ArgumentParser(
+        description="Scan, buy breakouts with bracket stop-loss orders (Alpaca)."
+    )
+    p.add_argument(
+        "--symbols", help="Comma-separated universe (default: built-in liquid large caps)"
+    )
+    p.add_argument("--universe-file", help="Text file with one symbol per line")
+    p.add_argument("--execute", action="store_true", help="Submit orders (default: dry run)")
+    p.add_argument(
+        "--live", action="store_true", help="Trade the LIVE account (needs ALPACA_PAPER=false)"
+    )
+    p.add_argument(
+        "--confirm-live", default="", help=f'Must equal "{LIVE_CONFIRMATION_PHRASE}" with --live'
+    )
+    p.add_argument(
+        "--allow-closed", action="store_true", help="Allow --execute while the market is closed"
+    )
+    p.add_argument(
+        "--bars-json",
+        help="Offline daily bars {symbol: [{t,o,h,l,c,v}, ...]} instead of Alpaca data",
+    )
+    p.add_argument(
+        "--feed",
+        default="iex",
+        choices=["iex", "sip"],
+        help="Alpaca data feed (sip needs a paid plan)",
+    )
+    p.add_argument("--output-dir", default="reports/", help="Report directory (default: reports/)")
+    p.add_argument(
+        "--risk-pct", type=float, default=1.0, help="Account %% risked per trade (default 1.0)"
+    )
+    p.add_argument("--max-position-pct", type=float, default=10.0)
+    p.add_argument("--max-open-positions", type=int, default=8)
+    p.add_argument("--max-new-positions", type=int, default=3)
+    p.add_argument("--daily-loss-limit-pct", type=float, default=3.0)
+    p.add_argument("--atr-stop-multiple", type=float, default=2.0)
+    p.add_argument("--max-stop-pct", type=float, default=8.0)
+    p.add_argument(
+        "--reward-risk", type=float, default=3.0, help="Take-profit at N x risk; 0 = stop only"
+    )
+    return p.parse_args(argv)
+
+
+def build_config(args: argparse.Namespace) -> BotConfig:
+    cfg = BotConfig(
+        risk_per_trade_pct=args.risk_pct,
+        max_position_pct=args.max_position_pct,
+        max_open_positions=args.max_open_positions,
+        max_new_positions=args.max_new_positions,
+        daily_loss_limit_pct=args.daily_loss_limit_pct,
+        atr_stop_multiple=args.atr_stop_multiple,
+        max_stop_pct=args.max_stop_pct,
+        reward_risk=args.reward_risk,
+    )
+    if not 0 < cfg.risk_per_trade_pct <= 5:
+        raise BotError("--risk-pct must be in (0, 5]")
+    if not 0 < cfg.max_position_pct <= 100:
+        raise BotError("--max-position-pct must be in (0, 100]")
+    if not cfg.min_stop_pct < cfg.max_stop_pct < 50:
+        raise BotError("--max-stop-pct must be above 2 and below 50")
+    if cfg.reward_risk < 0:
+        raise BotError("--reward-risk must be >= 0")
+    return cfg
+
+
+def load_universe(args: argparse.Namespace) -> list[str]:
+    if args.symbols:
+        syms = args.symbols.split(",")
+    elif args.universe_file:
+        syms = Path(args.universe_file).read_text().split()
+    else:
+        syms = DEFAULT_UNIVERSE
+    return sorted({s.strip().upper() for s in syms if s.strip()})
+
+
+def resolve_paper_mode(args: argparse.Namespace, env: dict) -> bool:
+    """Return True for paper. Live needs env + --live + exact confirmation phrase."""
+    env_paper = env.get("ALPACA_PAPER", "true").strip().lower() != "false"
+    if not args.live:
+        if not env_paper:
+            raise BotError(
+                "ALPACA_PAPER=false but --live was not passed; refusing to guess. Use paper keys or --live."
+            )
+        return True
+    if env_paper:
+        raise BotError("--live requires ALPACA_PAPER=false and live API keys")
+    if args.confirm_live != LIVE_CONFIRMATION_PHRASE:
+        raise BotError(f'--live requires --confirm-live "{LIVE_CONFIRMATION_PHRASE}"')
+    return False
+
+
+def main(argv=None) -> int:
+    args = parse_args(argv)
+    try:
+        cfg = build_config(args)
+        paper = resolve_paper_mode(args, os.environ)
+        api_key = os.environ.get("ALPACA_API_KEY")
+        secret = os.environ.get("ALPACA_SECRET_KEY")
+        if not api_key or not secret:
+            raise BotError(
+                "ALPACA_API_KEY and ALPACA_SECRET_KEY must be set (free paper account: alpaca.markets)"
+            )
+        bars = json.loads(Path(args.bars_json).read_text()) if args.bars_json else None
+        client = AlpacaClient(api_key, secret, paper=paper)
+        if bars is None:
+            feed = args.feed
+            original = client.get_daily_bars
+            client.get_daily_bars = lambda symbols, days: original(symbols, days, feed=feed)
+        report = run_bot(
+            client,
+            load_universe(args),
+            cfg,
+            execute=args.execute,
+            bars_by_symbol=bars,
+            require_market_open=not args.allow_closed,
+        )
+    except (BotError, OSError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    json_path, md_path = write_reports(report, Path(args.output_dir))
+    print(render_markdown(report))
+    print(f"Reports: {json_path} , {md_path}")
+    failed = [o for o in report["orders"] if o["status"] == "failed"]
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

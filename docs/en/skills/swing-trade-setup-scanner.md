@@ -3,7 +3,7 @@ layout: default
 title: "Swing Trade Setup Scanner"
 grand_parent: English
 parent: Skill Guides
-nav_order: 73
+nav_order: 74
 lang_peer: /ja/skills/swing-trade-setup-scanner/
 permalink: /en/skills/swing-trade-setup-scanner/
 generated: true

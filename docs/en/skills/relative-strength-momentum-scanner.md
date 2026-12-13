@@ -3,7 +3,7 @@ layout: default
 title: "Relative Strength Momentum Scanner"
 grand_parent: English
 parent: Skill Guides
-nav_order: 57
+nav_order: 58
 lang_peer: /ja/skills/relative-strength-momentum-scanner/
 permalink: /en/skills/relative-strength-momentum-scanner/
 generated: true

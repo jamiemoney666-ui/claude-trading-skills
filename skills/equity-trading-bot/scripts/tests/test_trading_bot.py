@@ -1,0 +1,314 @@
+"""Tests for the equity trading bot (no network)."""
+
+import argparse
+import json
+
+import pytest
+import trading_bot as tb
+
+
+def make_bars(n=260, start=50.0, drift=0.2, breakout=True, last_volume=3_000_000):
+    """Steady uptrend with a sideways base, then a high-volume breakout bar."""
+    bars = []
+    price = start
+    for i in range(n - 1):
+        if i < n - 25:
+            price += drift
+        # last ~24 bars: flat base so the breakout is clean
+        bars.append(
+            {
+                "t": f"d{i}",
+                "o": price,
+                "h": price + 0.5,
+                "l": price - 0.5,
+                "c": price,
+                "v": 1_000_000,
+            }
+        )
+    base_high = max(b["h"] for b in bars[-20:])
+    last_close = base_high + 1.0 if breakout else base_high - 1.0
+    bars.append(
+        {
+            "t": "last",
+            "o": price,
+            "h": last_close + 0.2,
+            "l": price - 0.2,
+            "c": last_close,
+            "v": last_volume,
+        }
+    )
+    return bars
+
+
+class FakeClient:
+    paper = True
+
+    def __init__(
+        self,
+        equity=100_000.0,
+        last_equity=100_000.0,
+        positions=(),
+        orders=(),
+        is_open=True,
+        fail=False,
+    ):
+        self.account = {
+            "equity": str(equity),
+            "last_equity": str(last_equity),
+            "buying_power": str(equity * 2),
+        }
+        self.positions = [{"symbol": s} for s in positions]
+        self.orders = [{"symbol": s, "side": "buy"} for s in orders]
+        self.is_open = is_open
+        self.fail = fail
+        self.submitted = []
+
+    def get_account(self):
+        return self.account
+
+    def get_clock(self):
+        return {"is_open": self.is_open}
+
+    def get_positions(self):
+        return self.positions
+
+    def get_open_orders(self):
+        return self.orders
+
+    def get_daily_bars(self, symbols, days):
+        raise AssertionError("tests pass bars explicitly")
+
+    def submit_order(self, order):
+        if self.fail:
+            raise tb.BotError("HTTP 422: rejected")
+        self.submitted.append(order)
+        return {"id": f"id-{order['symbol']}"}
+
+
+CFG = tb.BotConfig()
+
+
+# --- indicators ----------------------------------------------------------------
+
+
+def test_sma_and_short_history():
+    assert tb.sma([1, 2, 3, 4], 2) == 3.5
+    assert tb.sma([1], 2) is None
+
+
+def test_atr_constant_range():
+    bars = [{"h": 11, "l": 9, "c": 10} for _ in range(20)]
+    assert tb.atr(bars, 14) == pytest.approx(2.0)
+
+
+# --- signals and stops ------------------------------------------------------------
+
+
+def test_breakout_passes_with_stop_below_entry():
+    sig = tb.evaluate_symbol("AAA", make_bars(), CFG)
+    assert sig.passed, sig.reasons
+    assert sig.stop < sig.close
+    assert sig.close * (1 - CFG.max_stop_pct / 100) <= sig.stop + 0.01
+    assert sig.take_profit == pytest.approx(sig.close + 3 * (sig.close - sig.stop), abs=0.02)
+
+
+def test_no_breakout_rejected():
+    sig = tb.evaluate_symbol("AAA", make_bars(breakout=False), CFG)
+    assert not sig.passed
+    assert any("no breakout" in r for r in sig.reasons)
+
+
+def test_low_volume_rejected():
+    sig = tb.evaluate_symbol("AAA", make_bars(last_volume=1_000_000), CFG)
+    assert not sig.passed
+    assert any("volume ratio" in r for r in sig.reasons)
+
+
+def test_downtrend_rejected():
+    sig = tb.evaluate_symbol("AAA", make_bars(start=150, drift=-0.2), CFG)
+    assert not sig.passed
+    assert any("trend filter" in r for r in sig.reasons)
+
+
+def test_insufficient_history():
+    sig = tb.evaluate_symbol("AAA", make_bars()[-50:], CFG)
+    assert not sig.passed
+    assert "insufficient history" in sig.reasons[0]
+
+
+@pytest.mark.parametrize(
+    "atr_value,expected",
+    [(1.0, 98.0), (20.0, 92.0), (0.1, 98.0), (3.0, 94.0)],
+)
+def test_stop_clamped_between_min_and_max(atr_value, expected):
+    assert tb.compute_stop(100.0, atr_value, CFG) == expected
+
+
+# --- sizing and orders ------------------------------------------------------------
+
+
+def test_size_capped_by_max_position():
+    # $1,000 risk / $5 per share = 200 shares, but the 10% cap allows only 100
+    assert tb.size_position(100_000, 100, 95, 1_000_000, CFG) == (100, "max_position_pct")
+
+
+def test_size_by_risk_when_tight_cap():
+    cfg = tb.BotConfig(max_position_pct=50)
+    assert tb.size_position(100_000, 100, 95, 1_000_000, cfg) == (200, "risk")
+
+
+def test_size_limited_by_cash():
+    assert tb.size_position(100_000, 100, 95, 1_000, CFG) == (10, "buying_power")
+
+
+def test_size_invalid_stop():
+    assert tb.size_position(100_000, 100, 101, 1_000_000, CFG)[0] == 0
+
+
+def test_bracket_and_oto_orders():
+    bracket = tb.build_order("AAA", 10, 95.0, 115.0)
+    assert bracket["order_class"] == "bracket"
+    assert bracket["stop_loss"] == {"stop_price": "95.00"}
+    assert bracket["take_profit"] == {"limit_price": "115.00"}
+    assert bracket["time_in_force"] == "gtc"
+    oto = tb.build_order("AAA", 10, 95.0, None)
+    assert oto["order_class"] == "oto"
+    assert "take_profit" not in oto
+    assert oto["stop_loss"] == {"stop_price": "95.00"}
+
+
+# --- full pass ------------------------------------------------------------------
+
+
+def bars_for(*symbols, breakout=True):
+    return {s: make_bars(breakout=breakout) for s in symbols}
+
+
+def test_dry_run_plans_but_never_submits():
+    client = FakeClient()
+    report = tb.run_bot(
+        client, ["AAA", "BBB"], CFG, execute=False, bars_by_symbol=bars_for("AAA", "BBB")
+    )
+    assert len(report["orders"]) == 2
+    assert all(o["status"] == "planned" for o in report["orders"])
+    assert client.submitted == []
+
+
+def test_execute_submits_orders_with_stop():
+    client = FakeClient()
+    report = tb.run_bot(client, ["AAA"], CFG, execute=True, bars_by_symbol=bars_for("AAA"))
+    assert report["orders"][0]["status"] == "submitted"
+    assert client.submitted[0]["stop_loss"]["stop_price"]
+
+
+def test_execute_refused_when_market_closed():
+    client = FakeClient(is_open=False)
+    report = tb.run_bot(client, ["AAA"], CFG, execute=True, bars_by_symbol=bars_for("AAA"))
+    assert "market is closed" in report["halted"]
+    assert client.submitted == []
+
+
+def test_kill_switch_halts_on_daily_loss():
+    client = FakeClient(equity=96_000, last_equity=100_000)
+    report = tb.run_bot(client, ["AAA"], CFG, execute=True, bars_by_symbol=bars_for("AAA"))
+    assert "kill switch" in report["halted"]
+    assert client.submitted == []
+
+
+def test_skips_held_and_pending_symbols_and_respects_slots():
+    cfg = tb.BotConfig(max_open_positions=3)
+    client = FakeClient(positions=["AAA"], orders=["BBB"])
+    report = tb.run_bot(
+        client,
+        ["AAA", "BBB", "CCC", "DDD"],
+        cfg,
+        bars_by_symbol=bars_for("AAA", "BBB", "CCC", "DDD"),
+    )
+    symbols = [o["symbol"] for o in report["orders"]]
+    assert symbols in (["CCC"], ["DDD"])  # only 1 slot left
+
+
+def test_max_positions_halts():
+    cfg = tb.BotConfig(max_open_positions=1)
+    report = tb.run_bot(FakeClient(positions=["AAA"]), ["BBB"], cfg, bars_by_symbol=bars_for("BBB"))
+    assert "max open positions" in report["halted"]
+
+
+def test_failed_submission_recorded():
+    client = FakeClient(fail=True)
+    report = tb.run_bot(client, ["AAA"], CFG, execute=True, bars_by_symbol=bars_for("AAA"))
+    assert report["orders"][0]["status"] == "failed"
+    assert "422" in report["orders"][0]["error"]
+
+
+def test_blocked_account_raises():
+    client = FakeClient()
+    client.account["trading_blocked"] = True
+    with pytest.raises(tb.BotError):
+        tb.run_bot(client, ["AAA"], CFG, bars_by_symbol=bars_for("AAA"))
+
+
+# --- live-trading gate --------------------------------------------------------------
+
+
+def ns(**kw):
+    base = {"live": False, "confirm_live": ""}
+    base.update(kw)
+    return argparse.Namespace(**base)
+
+
+def test_default_is_paper():
+    assert tb.resolve_paper_mode(ns(), {}) is True
+
+
+def test_live_env_without_flag_refused():
+    with pytest.raises(tb.BotError):
+        tb.resolve_paper_mode(ns(), {"ALPACA_PAPER": "false"})
+
+
+def test_live_requires_confirmation_phrase():
+    with pytest.raises(tb.BotError):
+        tb.resolve_paper_mode(ns(live=True), {"ALPACA_PAPER": "false"})
+    with pytest.raises(tb.BotError):
+        tb.resolve_paper_mode(
+            ns(live=True, confirm_live=tb.LIVE_CONFIRMATION_PHRASE), {"ALPACA_PAPER": "true"}
+        )
+    assert (
+        tb.resolve_paper_mode(
+            ns(live=True, confirm_live=tb.LIVE_CONFIRMATION_PHRASE), {"ALPACA_PAPER": "false"}
+        )
+        is False
+    )
+
+
+# --- CLI ------------------------------------------------------------------------------
+
+
+def test_cli_missing_keys_errors_to_stderr(monkeypatch, capsys):
+    monkeypatch.delenv("ALPACA_API_KEY", raising=False)
+    monkeypatch.delenv("ALPACA_SECRET_KEY", raising=False)
+    assert tb.main([]) == 1
+    assert "ALPACA_API_KEY" in capsys.readouterr().err
+
+
+def test_cli_rejects_excessive_risk(monkeypatch, capsys):
+    assert tb.main(["--risk-pct", "10"]) == 1
+    assert "--risk-pct" in capsys.readouterr().err
+
+
+def test_cli_offline_dry_run_writes_reports(monkeypatch, tmp_path):
+    monkeypatch.setenv("ALPACA_API_KEY", "x")
+    monkeypatch.setenv("ALPACA_SECRET_KEY", "y")
+    monkeypatch.delenv("ALPACA_PAPER", raising=False)
+    bars_file = tmp_path / "bars.json"
+    bars_file.write_text(json.dumps(bars_for("AAA")))
+    monkeypatch.setattr(tb, "AlpacaClient", lambda *a, **k: FakeClient())
+    rc = tb.main(
+        ["--symbols", "AAA", "--bars-json", str(bars_file), "--output-dir", str(tmp_path / "out")]
+    )
+    assert rc == 0
+    files = sorted(p.suffix for p in (tmp_path / "out").iterdir())
+    assert files == [".json", ".md"]
+    report = json.loads(next((tmp_path / "out").glob("*.json")).read_text())
+    assert report["mode"] == "dry_run"
+    assert report["orders"][0]["symbol"] == "AAA"

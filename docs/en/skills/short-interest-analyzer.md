@@ -3,7 +3,7 @@ layout: default
 title: "Short Interest Analyzer"
 grand_parent: English
 parent: Skill Guides
-nav_order: 61
+nav_order: 62
 lang_peer: /ja/skills/short-interest-analyzer/
 permalink: /en/skills/short-interest-analyzer/
 generated: true

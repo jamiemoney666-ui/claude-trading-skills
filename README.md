@@ -317,6 +317,7 @@ The detailed catalog below is **auto-generated** from `skills-index.yaml` by `sc
 | Skill | Summary | Integrations | Role | Status |
 |---|---|---|---|---|
 | **Earnings Trade Analyzer** (`earnings-trade-analyzer`) | Analyze recent post-earnings stocks using a 5-factor scoring system (Gap Size, Pre-Earnings Trend, Volume Trend, MA200 Position, MA50 Position). | `fmp` **required** | workflow_step | production |
+| **Equity Trading Bot** (`equity-trading-bot`) | Scan a US stock universe for trend-plus-breakout setups, size each trade by account risk, and buy with Alpaca bracket orders carrying a broker-held stop loss and optional take-profit. Dry run on paper by default; live trading needs explicit flags. | `alpaca` **required**, `bars_json` optional | standalone | beta |
 | **Insider Trading Monitor** (`insider-trading-monitor`) | Analyze SEC Form 4 insider transactions, keep open-market purchases and sales, detect insider buying and selling clusters, weight by role and holdings change, and score the insider signal. | `fmp` **required**, `local_calculation` — | standalone | beta |
 | **Institutional Flow Tracker** (`institutional-flow-tracker`) | Use this skill to track institutional investor ownership changes and portfolio flows using 13F filings data. | `fmp` **required** | standalone | production |
 | **Options Strategy Advisor** (`options-strategy-advisor`) | Options trading strategy analysis and simulation tool. | `fmp` optional | standalone | production |

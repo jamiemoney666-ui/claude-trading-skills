@@ -10,7 +10,7 @@ permalink: /ja/skill-catalog/
 # スキル一覧
 {: .no_toc }
 
-全84個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
+全85個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
 {: .fs-6 .fw-300 }
 
 > 検索は英語スキル名（"CANSLIM", "VCP", "FinViz"等）での検索を推奨します。日本語の部分一致検索は制限があります。
@@ -70,6 +70,7 @@ permalink: /ja/skill-catalog/
 | `edge-signal-aggregator` | `standalone` | Directly consolidates selected local research outputs into a ranked dashboard. |
 | `edge-strategy-designer` | `internal_component` | — |
 | `edge-strategy-reviewer` | `internal_component` | — |
+| `equity-trading-bot` | `standalone` | Runs its own scan, sizing and broker order submission loop on an Alpaca account. |
 | `exit-manager` | `standalone` | Evaluates user-supplied long positions without broker execution or workflow handoffs. |
 | `exposure-coach` | `workflow_step` | — |
 | `finviz-screener` | `standalone` | Builds a screener URL directly from a user's standalone screening request. |
@@ -214,6 +215,7 @@ permalink: /ja/skill-catalog/
 | **[Breakout Trade Planner]({{ '/ja/skills/breakout-trade-planner/' | relative_url }})** | VCPスクリーナー出力からミネルヴィニ式ブレイクアウトトレードプランを生成。worst-case entryベースのGate、stop-limit bracketテンプレート（pre_place / post_confirm）、ポートフォリオヒート管理 | <span class="badge badge-free">API不要</span> |
 | **[Swing Trade Setup Scanner]({{ '/ja/skills/swing-trade-setup-scanner/' | relative_url }})** | 20EMA/50SMAへの押し目、ブルフラッグ、インサイドデイ/NR7、タイトベース、RSI(2)売られ過ぎの各セットアップを検出。出来高プロファイルの水準と、エントリー・ストップ・2R/3R目標・次の抵抗・リスクリワード・ポジションサイズを含むトレードプランを生成 | <span class="badge badge-api">FMP必須</span> |
 | **[VCP Intraday Entry]({{ '/ja/skills/vcp-intraday-entry/' | relative_url }})** | 凍結した日足の VCP プランを、確定済みの米国 5 分足と同じ時間枠の相対出来高で確認します（ピボット超えの終値、レンジ上位 40%、RVOL 1.5 倍以上）。オフラインの signal と replay、アラートのみの live モードがあり、発注はしません。Beta | <span class="badge badge-free">API不要</span> |
+| **[Equity Trading Bot]({{ '/ja/skills/equity-trading-bot/' | relative_url }})** | Alpaca 上で動くロング専用の自動スキャン＆買い付けボット。トレンド + 20日ブレイクアウト + 出来高フィルター、2〜8%に制限した ATR ストップ、1% リスクのポジションサイズ、ブローカー側で保持される GTC ストップロス付きブラケット注文（利確は任意）。日次損失キルスイッチとポジション上限付き。既定はペーパー口座でのドライラン。Beta | <span class="badge badge-api">Alpaca必須</span> |
 | **[Parabolic Short Trade Planner]({{ '/ja/skills/parabolic-short-trade-planner/' | relative_url }})** | Parabolic Short 候補の日次スクリーナー（5因子加重スコア）と寄り前プラン生成器。候補ごとに3種類のトリガー（5min ORL ブレイク / First Red 5-min / VWAP fail）を条件付きプランとして出力。Alpaca ETB-only ショート確認は `requests` 直叩き（SDK 非依存）、SEC Rule 201 SSR トラッカー、blocking / advisory 分離型 manual confirmation | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">Alpaca任意</span> |
 | **[Exposure Coach]({{ '/ja/skills/exposure-coach/' | relative_url }})** | ブレッド、レジーム、トップリスク、フローの各スキル出力を統合し、エクスポージャー上限（0-100%）、グロース/バリュー傾斜、NEW_ENTRY_ALLOWED / REDUCE_ONLY / CASH_PRIORITY推奨を含むマーケットポスチャーサマリーを生成 | <span class="badge badge-free">API不要</span> |
 | **[US Stock Analysis]({{ '/ja/skills/us-stock-analysis/' | relative_url }})** | ファンダメンタル、テクニカル、同業比較を網羅した包括的米国株リサーチアシスタント | <span class="badge badge-free">API不要</span> |
@@ -346,6 +348,7 @@ permalink: /ja/skill-catalog/
 | Earnings Calendar | 必須 | - | - |
 | Earnings Trade Analyzer | 必須 | - | - |
 | Economic Calendar Fetcher | 必須 | - | - |
+| Equity Trading Bot | - | - | 必須 |
 | FXMacroData Calendar | - | - | - |
 | Edge Candidate Agent | 任意 | - | - |
 | Edge Concept Synthesizer | - | - | - |

@@ -2749,3 +2749,31 @@ skills:
   - correlation_matrix
   - diversification_report
   workflows: []
+- id: equity-trading-bot
+  display_name: Equity Trading Bot
+  category: advanced-satellite
+  status: beta
+  operational_role:
+    type: standalone
+    rationale: Runs its own scan, sizing and broker order submission loop on an Alpaca account.
+  summary: Scan a US stock universe for trend-plus-breakout setups, size each trade by account risk, and
+    buy with Alpaca bracket orders carrying a broker-held stop loss and optional take-profit. Dry run on
+    paper by default; live trading needs explicit flags.
+  timeframe: daily
+  difficulty: advanced
+  integrations:
+  - id: alpaca
+    type: broker
+    requirement: required
+    note: Alpaca account (free paper account works) for account state, daily bars on the free IEX feed, and bracket order submission
+  - id: bars_json
+    type: local_file
+    requirement: optional
+    note: Offline daily bars JSON in place of Alpaca market data for testing
+  inputs:
+  - stock_universe
+  - daily_ohlcv
+  outputs:
+  - bracket_orders
+  - bot_run_report
+  workflows: []

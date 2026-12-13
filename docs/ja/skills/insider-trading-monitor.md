@@ -3,7 +3,7 @@ layout: default
 title: "Insider Trading Monitor"
 grand_parent: 日本語
 parent: スキルガイド
-nav_order: 39
+nav_order: 40
 lang_peer: /en/skills/insider-trading-monitor/
 permalink: /ja/skills/insider-trading-monitor/
 generated: true

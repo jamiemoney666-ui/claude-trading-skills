@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 84 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 85 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -70,6 +70,7 @@ A comprehensive catalog of all 84 Claude Trading Skills organized by category. B
 | `edge-signal-aggregator` | `standalone` | Directly consolidates selected local research outputs into a ranked dashboard. |
 | `edge-strategy-designer` | `internal_component` | — |
 | `edge-strategy-reviewer` | `internal_component` | — |
+| `equity-trading-bot` | `standalone` | Runs its own scan, sizing and broker order submission loop on an Alpaca account. |
 | `exit-manager` | `standalone` | Evaluates user-supplied long positions without broker execution or workflow handoffs. |
 | `exposure-coach` | `workflow_step` | — |
 | `finviz-screener` | `standalone` | Builds a screener URL directly from a user's standalone screening request. |
@@ -214,6 +215,7 @@ A comprehensive catalog of all 84 Claude Trading Skills organized by category. B
 | **[Breakout Trade Planner]({{ '/en/skills/breakout-trade-planner/' | relative_url }})** | Generates Minervini-style breakout trade plans from VCP screener output. Worst-case entry Gate, stop-limit bracket templates (pre_place / post_confirm), portfolio heat management | <span class="badge badge-free">No API</span> |
 | **[Swing Trade Setup Scanner]({{ '/en/skills/swing-trade-setup-scanner/' | relative_url }})** | Pullback to 20 EMA/50 SMA, bull flag, inside day/NR7, tight base and RSI(2) oversold setups with volume-profile levels and full trade plans: entry, stop, 2R/3R targets, next resistance, reward-to-risk and position size | <span class="badge badge-api">FMP Required</span> |
 | **[VCP Intraday Entry]({{ '/en/skills/vcp-intraday-entry/' | relative_url }})** | Checks a frozen daily VCP plan against completed US 5-minute bars and same-slot relative volume (close above pivot, upper 40% of range, RVOL >= 1.5x). Offline signal, replay and alert-only live modes; never submits orders. Beta | <span class="badge badge-free">No API</span> |
+| **[Equity Trading Bot]({{ '/en/skills/equity-trading-bot/' | relative_url }})** | Automated long-only scan-and-buy bot on Alpaca: trend + 20-day breakout + volume filter, ATR stop clamped to 2-8%, 1% risk sizing, bracket orders with a broker-held GTC stop loss and optional take-profit. Daily-loss kill switch and position limits; dry run on paper by default. Beta | <span class="badge badge-api">Alpaca Required</span> |
 | **[Parabolic Short Trade Planner]({{ '/en/skills/parabolic-short-trade-planner/' | relative_url }})** | Daily Parabolic Short screener (5-factor weighted score) plus pre-market plan generator that emits three conditional triggers per candidate (5-min ORL break, first red 5-min, VWAP fail). Alpaca ETB-only short check via `requests` (no SDK), SEC Rule 201 SSR tracker, blocking vs advisory manual confirmation reasons | <span class="badge badge-api">FMP Required</span> <span class="badge badge-optional">Alpaca Optional</span> |
 | **[Exposure Coach]({{ '/en/skills/exposure-coach/' | relative_url }})** | Synthesizes outputs from breadth, regime, top-risk, and flow skills into a one-page Market Posture summary with net exposure ceiling (0-100%), growth-vs-value bias, and NEW_ENTRY_ALLOWED / REDUCE_ONLY / CASH_PRIORITY recommendation | <span class="badge badge-free">No API</span> |
 | **[US Stock Analysis]({{ '/en/skills/us-stock-analysis/' | relative_url }})** | Comprehensive US equity research: fundamentals, technicals, peer comparisons, and structured investment memos with bull/bear cases | <span class="badge badge-free">No API</span> |
@@ -348,6 +350,7 @@ A comprehensive catalog of all 84 Claude Trading Skills organized by category. B
 | Earnings Calendar | Required | -- | -- |
 | Earnings Trade Analyzer | Required | -- | -- |
 | Economic Calendar Fetcher | Required | -- | -- |
+| Equity Trading Bot | -- | -- | Required |
 | FXMacroData Calendar | -- | -- | -- |
 | Edge Candidate Agent | Optional | -- | -- |
 | Edge Concept Synthesizer | -- | -- | -- |
