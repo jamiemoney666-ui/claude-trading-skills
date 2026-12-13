@@ -1,0 +1,64 @@
+# Equity Trading Bot on GitHub Actions: trades on GitHub's servers, so your computer can be off.
+#
+# Use ONLY in a PRIVATE repository: Actions logs and artifacts in a public repo are visible to others.
+# Copy to .github/workflows/trading-bot.yml in a private repo with trading_bot.py at its root.
+#
+# Repository settings -> Secrets and variables -> Actions:
+#   Secrets:   ALPACA_API_KEY, ALPACA_SECRET_KEY  (paper keys, or live keys for real money)
+#   Variable:  TRADING_MODE = paper (default) or live
+#              live trades REAL MONEY and needs live keys from the Alpaca live dashboard.
+#
+# Each scheduled run does nothing unless the market is open and closes within 150 minutes,
+# so the three times below cover standard time, daylight saving time and early-close days.
+# The bot places buys at most once per day; extra runs only raise trailing stops.
+name: Equity Trading Bot
+
+on:
+  schedule:
+    - cron: "45 16 * * 1-5" # early-close days (e.g. day after Thanksgiving)
+    - cron: "15 19 * * 1-5" # normal days: 14:15 ET in winter, 15:15 ET in summer
+    - cron: "45 19 * * 1-5" # backup if the run above is delayed or skipped
+  workflow_dispatch: # "Run workflow" button for a manual pass
+
+concurrency:
+  group: equity-trading-bot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  trade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run one bot pass
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          TRADING_MODE: ${{ vars.TRADING_MODE }}
+        run: |
+          set -euo pipefail
+          args=(--execute --only-near-close 150 --summary-only --output-dir reports/)
+          if [ "${TRADING_MODE:-paper}" = "live" ]; then
+            echo "Mode: LIVE (real money)"
+            ALPACA_PAPER=false python3 trading_bot.py "${args[@]}" --live --confirm-live "I UNDERSTAND"
+          else
+            echo "Mode: paper"
+            ALPACA_PAPER=true python3 trading_bot.py "${args[@]}"
+          fi
+
+      - name: Save reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bot-reports-${{ github.run_id }}
+          path: reports/
+          if-no-files-found: ignore
+          retention-days: 30

@@ -124,7 +124,30 @@ not trade twice, and retries after network errors. Ctrl+C stops it; open orders 
 their stop losses stay active at Alpaca. Keep the process running with `nohup`, `tmux`,
 a launchd agent or a systemd service on a machine that stays on.
 
-### Step 4: Live trading (only on explicit user request)
+### Step 3c: Run on GitHub Actions (computer can be off)
+
+Use `assets/github-actions-trading-bot.yml` to trade from GitHub's servers on a schedule.
+Set it up only in a **private** repository: Actions logs and artifacts of a public repo
+are visible to others, and a fork of a public repo cannot be made private.
+
+1. Create a private repository with `trading_bot.py` at its root and the template saved
+   as `.github/workflows/trading-bot.yml`.
+2. Have the user add `ALPACA_API_KEY` and `ALPACA_SECRET_KEY` under Settings → Secrets and
+   variables → Actions. Never ask for key values in chat.
+3. Optionally set the repository variable `TRADING_MODE` (`paper` by default, `live` for
+   real money with live keys).
+4. Trigger "Run workflow" once to confirm it connects.
+
+The workflow runs three times each weekday. `--only-near-close 150` makes each run a no-op
+unless the market is open and closes within 150 minutes, which covers standard time,
+daylight saving time and early closes. The bot places buys at most once per trading day;
+later runs only raise trailing stops. Positions are rediscovered from Alpaca orders
+(client order IDs starting `etb-`), so no state is kept between runs. `--summary-only`
+keeps balances and symbols out of the logs; full reports are saved as run artifacts.
+GitHub can delay or occasionally skip scheduled runs, so a day's buying pass may be missed;
+broker-held stops and targets are unaffected.
+
+: Live trading (only on explicit user request)
 
 Live trading needs all three: live keys with `ALPACA_PAPER=false`, `--live`, and
 `--confirm-live "I UNDERSTAND"`. Never add these flags on the user's behalf.

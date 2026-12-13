@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from datetime import datetime, timezone
 
 import pytest
 import trading_bot as tb
@@ -62,6 +63,7 @@ class FakeClient:
         self.is_open = is_open
         self.fail = fail
         self.submitted = []
+        self.bot_orders = []
 
     def get_account(self):
         return self.account
@@ -77,6 +79,9 @@ class FakeClient:
 
     def get_daily_bars(self, symbols, days):
         raise AssertionError("tests pass bars explicitly")
+
+    def get_bot_orders(self):
+        return self.bot_orders
 
     def submit_order(self, order):
         if self.fail:
@@ -639,3 +644,135 @@ def test_dry_run_records_nothing(tmp_path):
 def test_cli_rejects_bad_trail_multiple(capsys):
     assert tb.main(["--trail-atr-multiple", "0"]) == 1
     assert "--trail-atr-multiple" in capsys.readouterr().err
+
+
+# --- running on a server (no local state) ----------------------------------------------
+
+
+def bot_parent(
+    symbol="ZZZ", order_id="parent1", submitted_at="2026-11-01T20:40:00Z", status="filled"
+):
+    return {
+        "id": order_id,
+        "symbol": symbol,
+        "client_order_id": f"etb-{symbol}-20261101204000",
+        "status": status,
+        "submitted_at": submitted_at,
+    }
+
+
+def test_positions_discovered_from_broker_without_state_file():
+    client = TrailClient(filled_parent(), positions=["ZZZ"])
+    client.bot_orders = [bot_parent()]
+    report = tb.run_bot(client, [], CFG, execute=True, bars_by_symbol={"ZZZ": RISING})
+    assert client.replaced == [("stop1", {"stop_price": "123.00"})]
+    assert report["trailing"][0]["status"] == "updated"
+
+
+def test_discovery_skips_positions_no_longer_held():
+    client = TrailClient(filled_parent(), positions=[])
+    client.bot_orders = [bot_parent()]
+    report = tb.run_bot(client, [], CFG, execute=True, bars_by_symbol={"ZZZ": RISING})
+    assert client.replaced == [] and report["trailing"] == []
+
+
+def test_only_one_buying_pass_per_day():
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    client = FakeClient(positions=["YYY"])
+    client.bot_orders = [bot_parent("YYY", submitted_at=today, status="new")]
+    report = tb.run_bot(client, ["AAA"], CFG, execute=True, bars_by_symbol=bars_for("AAA"))
+    assert "already placed buy orders today" in report["halted"]
+    assert client.submitted == []
+
+
+def test_buy_guard_does_not_block_dry_run():
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    client = FakeClient()
+    client.bot_orders = [bot_parent("YYY", submitted_at=today)]
+    report = tb.run_bot(client, ["AAA"], CFG, execute=False, bars_by_symbol=bars_for("AAA"))
+    assert report["halted"] is None and report["orders"]
+
+
+class ClockClient(FakeClient):
+    def __init__(self, clock_payload, **kw):
+        super().__init__(**kw)
+        self.clock_payload = clock_payload
+
+    def get_clock(self):
+        return self.clock_payload
+
+
+def _cli_env(monkeypatch, client):
+    monkeypatch.setenv("ALPACA_API_KEY", "x")
+    monkeypatch.setenv("ALPACA_SECRET_KEY", "y")
+    monkeypatch.delenv("ALPACA_PAPER", raising=False)
+    monkeypatch.setattr(tb, "AlpacaClient", lambda *a, **k: client)
+
+
+def test_only_near_close_skips_outside_window(monkeypatch, tmp_path, capsys):
+    early = clock("2026-12-14T10:00:00-05:00", "2026-12-14T16:00:00-05:00")
+    _cli_env(monkeypatch, ClockClient(early))
+    out = tmp_path / "out"
+    assert tb.main(["--only-near-close", "120", "--output-dir", str(out)]) == 0
+    assert "outside the trading window" in capsys.readouterr().out
+    assert not out.exists()
+
+
+def test_only_near_close_runs_inside_window(monkeypatch, tmp_path):
+    late = clock("2026-12-14T14:30:00-05:00", "2026-12-14T16:00:00-05:00")
+    _cli_env(monkeypatch, ClockClient(late))
+    bars_file = tmp_path / "bars.json"
+    bars_file.write_text(json.dumps(bars_for("AAA")))
+    out = tmp_path / "out"
+    rc = tb.main(
+        [
+            "--only-near-close",
+            "120",
+            "--symbols",
+            "AAA",
+            "--bars-json",
+            str(bars_file),
+            "--output-dir",
+            str(out),
+        ]
+    )
+    assert rc == 0 and any(out.glob("*.json"))
+
+
+def test_summary_only_hides_account_values(monkeypatch, tmp_path, capsys):
+    _cli_env(monkeypatch, FakeClient(equity=123_456.0, last_equity=123_456.0))
+    bars_file = tmp_path / "bars.json"
+    bars_file.write_text(json.dumps(bars_for("AAA")))
+    rc = tb.main(
+        [
+            "--summary-only",
+            "--symbols",
+            "AAA",
+            "--bars-json",
+            str(bars_file),
+            "--output-dir",
+            str(tmp_path / "o"),
+        ]
+    )
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "123,456" not in out and "AAA" not in out
+    assert "1 planned" in out
+
+
+def test_failed_stop_update_fails_the_run(monkeypatch, tmp_path):
+    client = TrailClient(filled_parent(), replace_fails=True, positions=["ZZZ"])
+    client.bot_orders = [bot_parent()]
+    _cli_env(monkeypatch, client)
+    bars_file = tmp_path / "bars.json"
+    bars_file.write_text(json.dumps({"ZZZ": RISING}))
+    args = [
+        "--execute",
+        "--symbols",
+        "AAA",
+        "--bars-json",
+        str(bars_file),
+        "--output-dir",
+        str(tmp_path / "o"),
+    ]
+    assert tb.main(args) == 1

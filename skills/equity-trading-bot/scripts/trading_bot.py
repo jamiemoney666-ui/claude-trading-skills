@@ -45,6 +45,7 @@ PAPER_TRADING_URL = "https://paper-api.alpaca.markets"
 LIVE_TRADING_URL = "https://api.alpaca.markets"
 DATA_URL = "https://data.alpaca.markets"
 LIVE_CONFIRMATION_PHRASE = "I UNDERSTAND"
+CLIENT_ORDER_PREFIX = "etb-"
 
 # Liquid large caps across sectors. Override with --symbols or --universe-file.
 DEFAULT_UNIVERSE = [
@@ -258,7 +259,7 @@ def build_order(symbol: str, shares: int, stop: float, take_profit: float | None
         "type": "market",
         "time_in_force": "gtc",
         "stop_loss": {"stop_price": f"{stop:.2f}"},
-        "client_order_id": f"etb-{symbol}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}",
+        "client_order_id": f"{CLIENT_ORDER_PREFIX}{symbol}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}",
     }
     if take_profit:
         order["order_class"] = "bracket"
@@ -314,6 +315,26 @@ class AlpacaClient:
 
     def submit_order(self, order: dict) -> dict:
         return self._request("POST", f"{self.trading_url}/v2/orders", order)
+
+    def get_bot_orders(self, days: int = 400) -> list[dict]:
+        """Recent entry orders this bot placed (newest first, up to 500), with nested legs."""
+        params = {
+            "status": "all",
+            "nested": "true",
+            "limit": "500",
+            "direction": "desc",
+            "after": (datetime.now(timezone.utc) - timedelta(days=days)).strftime(
+                "%Y-%m-%dT%H:%M:%SZ"
+            ),
+        }
+        orders = self._request(
+            "GET", f"{self.trading_url}/v2/orders?{urllib.parse.urlencode(params)}"
+        )
+        return [
+            o
+            for o in orders or []
+            if str(o.get("client_order_id", "")).startswith(CLIENT_ORDER_PREFIX)
+        ]
 
     def get_order(self, order_id: str, nested: bool = False) -> dict:
         query = "?nested=true" if nested else ""
@@ -494,6 +515,17 @@ def run_bot(
 
     # Trail stops first: raising a stop only reduces risk, so it runs even when new buys are halted.
     managed = load_managed(managed_path)
+    # Rebuild bot positions from the broker too, so a server with no saved state still trails them.
+    bot_orders = client.get_bot_orders() if hasattr(client, "get_bot_orders") else []
+    for parent in bot_orders:
+        sym = parent.get("symbol")
+        if parent.get("status") == "filled" and sym in held and sym not in managed:
+            managed[sym] = {"order_id": parent["id"]}
+    today = datetime.now(timezone.utc).date().isoformat()
+    bought_today = any(
+        str(o.get("submitted_at", ""))[:10] == today and o.get("status") != "rejected"
+        for o in bot_orders
+    )
     if cfg.trailing_stop and managed:
         if bars_by_symbol is not None:
             trail_bars = bars_by_symbol
@@ -518,6 +550,9 @@ def run_bot(
         return report
     if execute and require_market_open and not clock.get("is_open"):
         report["halted"] = "market is closed; rerun during regular hours or pass --allow-closed"
+        return report
+    if execute and bought_today:
+        report["halted"] = "already placed buy orders today; next buying pass is tomorrow"
         return report
 
     scan = [s for s in universe if s not in held and s not in pending]
@@ -699,6 +734,23 @@ def render_markdown(report: dict) -> str:
     return "\n".join(lines)
 
 
+def render_summary(report: dict) -> str:
+    """One privacy-safe line (no balances or symbols) for public logs such as GitHub Actions."""
+    counts: dict[str, int] = {}
+    for o in report["orders"]:
+        counts[o["status"]] = counts.get(o["status"], 0) + 1
+    raised = sum(1 for t in report.get("trailing", []) if t.get("status") == "updated")
+    failed_trail = sum(1 for t in report.get("trailing", []) if t.get("status") == "failed")
+    orders = ", ".join(f"{n} {status}" for status, n in sorted(counts.items())) or "0 orders"
+    line = (
+        f"{report['generated_at']} {report['mode']} ({'paper' if report['paper'] else 'LIVE'}): "
+        f"buy orders: {orders}; stops raised: {raised}; stop updates failed: {failed_trail}"
+    )
+    if report.get("halted"):
+        line += "; new buys paused"
+    return line
+
+
 def write_reports(report: dict, output_dir: Path) -> tuple[Path, Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M%S")
@@ -742,6 +794,17 @@ def parse_args(argv=None) -> argparse.Namespace:
         type=float,
         default=3.0,
         help="Trailing stop distance: N x ATR below the highest close since entry (default 3)",
+    )
+    p.add_argument(
+        "--only-near-close",
+        type=int,
+        metavar="MINUTES",
+        help="One-shot for schedulers: do nothing unless the market is open and closes within MINUTES",
+    )
+    p.add_argument(
+        "--summary-only",
+        action="store_true",
+        help="Print one line without balances or symbols (for public logs); full reports still saved",
     )
     p.add_argument(
         "--loop",
@@ -838,6 +901,10 @@ def main(argv=None) -> int:
         cfg = build_config(args)
         if args.loop and not 1 <= args.minutes_before_close <= 380:
             raise BotError("--minutes-before-close must be between 1 and 380")
+        if args.only_near_close is not None and not 1 <= args.only_near_close <= 390:
+            raise BotError("--only-near-close must be between 1 and 390 minutes")
+        if args.loop and args.only_near_close is not None:
+            raise BotError("--loop and --only-near-close cannot be combined")
         if args.loop and args.bars_json:
             raise BotError("--loop cannot be combined with --bars-json")
         paper = resolve_paper_mode(args, os.environ)
@@ -871,8 +938,11 @@ def main(argv=None) -> int:
             managed_path=output_dir / ".equity_trading_bot_positions.json",
         )
         json_path, md_path = write_reports(report, output_dir)
-        print(render_markdown(report))
-        print(f"Reports: {json_path} , {md_path}", flush=True)
+        if args.summary_only:
+            print(render_summary(report), flush=True)
+        else:
+            print(render_markdown(report))
+            print(f"Reports: {json_path} , {md_path}", flush=True)
         return report
 
     if args.loop:
@@ -895,11 +965,18 @@ def main(argv=None) -> int:
         return 0
 
     try:
+        if args.only_near_close is not None:
+            go, _ = should_run_now(client.get_clock(), None, args.only_near_close)
+            if not go:
+                print("Market is closed or outside the trading window; nothing to do.")
+                return 0
         report = run_once()
-    except (BotError, OSError, ValueError) as exc:
+    except (BotError, OSError, ValueError, KeyError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
-    failed = [o for o in report["orders"] if o["status"] == "failed"]
+    failed = [
+        o for o in report["orders"] + report.get("trailing", []) if o.get("status") == "failed"
+    ]
     return 1 if failed else 0
 
 
