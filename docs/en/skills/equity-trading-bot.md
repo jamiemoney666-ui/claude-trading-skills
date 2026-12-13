@@ -95,13 +95,28 @@ Read `references/strategy_and_risk.md` before recommending changes.
 
 ### Step 3: Execute on paper
 
+One pass:
+
 ```bash
 python3 skills/equity-trading-bot/scripts/trading_bot.py --execute --output-dir reports/
 ```
 
 Execution requires the market to be open (override with `--allow-closed`; the market
-order then fills at the next open, with gap risk). Schedule it once per trading day,
-for example 15–30 minutes after the open, with cron or launchd.
+order then fills at the next open, with gap risk).
+
+### Step 3b: Keep it running (always-on mode)
+
+```bash
+python3 skills/equity-trading-bot/scripts/trading_bot.py --loop --execute --output-dir reports/
+```
+
+`--loop` polls the Alpaca market clock and runs one pass per trading day,
+`--minutes-before-close` (default 20) minutes before the close, so the daily bar's
+volume is nearly complete. It handles weekends, holidays and early closes, records the
+last session in `reports/.equity_trading_bot_state.json` so a restart the same day does
+not trade twice, and retries after network errors. Ctrl+C stops it; open orders and
+their stop losses stay active at Alpaca. Keep the process running with `nohup`, `tmux`,
+a launchd agent or a systemd service on a machine that stays on.
 
 ### Step 4: Live trading (only on explicit user request)
 

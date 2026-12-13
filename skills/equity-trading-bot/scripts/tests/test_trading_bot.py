@@ -312,3 +312,97 @@ def test_cli_offline_dry_run_writes_reports(monkeypatch, tmp_path):
     report = json.loads(next((tmp_path / "out").glob("*.json")).read_text())
     assert report["mode"] == "dry_run"
     assert report["orders"][0]["symbol"] == "AAA"
+
+
+# --- always-on loop mode --------------------------------------------------------------
+
+
+def clock(now, close, is_open=True, next_open="2026-12-15T09:30:00-05:00"):
+    return {"timestamp": now, "is_open": is_open, "next_open": next_open, "next_close": close}
+
+
+def test_parse_alpaca_time_handles_nanoseconds_and_z():
+    t = tb.parse_alpaca_time("2026-12-14T15:41:05.123456789-05:00")
+    assert (t.hour, t.minute, t.microsecond) == (15, 41, 123456)
+    assert tb.parse_alpaca_time("2026-12-14T20:00:00Z").utcoffset().total_seconds() == 0
+
+
+def test_should_run_only_in_window_before_close():
+    early = clock("2026-12-14T10:00:00-05:00", "2026-12-14T16:00:00-05:00")
+    assert tb.should_run_now(early, None, 20) == (False, "2026-12-14")
+    late = clock("2026-12-14T15:45:00-05:00", "2026-12-14T16:00:00-05:00")
+    assert tb.should_run_now(late, None, 20) == (True, "2026-12-14")
+    assert tb.should_run_now(late, "2026-12-14", 20) == (False, "2026-12-14")
+
+
+def test_should_run_handles_half_day():
+    half = clock("2026-11-27T12:45:00-05:00", "2026-11-27T13:00:00-05:00")
+    assert tb.should_run_now(half, "2026-11-26", 20)[0] is True
+
+
+def test_should_not_run_when_closed():
+    closed = clock("2026-12-13T12:00:00-05:00", "2026-12-14T16:00:00-05:00", is_open=False)
+    assert tb.should_run_now(closed, None, 20)[0] is False
+
+
+def test_sleep_is_bounded():
+    early = clock("2026-12-14T10:00:00-05:00", "2026-12-14T16:00:00-05:00")
+    assert tb.seconds_until_next_check(early, 20) == 900
+    near = clock("2026-12-14T15:39:00-05:00", "2026-12-14T16:00:00-05:00")
+    assert tb.seconds_until_next_check(near, 20) == 60
+    inside = clock("2026-12-14T15:50:00-05:00", "2026-12-14T16:00:00-05:00")
+    assert tb.seconds_until_next_check(inside, 20) == 900
+
+
+class ClockSequence:
+    def __init__(self, clocks):
+        self.clocks = list(clocks)
+
+    def get_clock(self):
+        item = self.clocks.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+def test_loop_runs_once_per_session_and_persists(tmp_path):
+    close = "2026-12-14T16:00:00-05:00"
+    client = ClockSequence(
+        [
+            clock("2026-12-14T10:00:00-05:00", close),
+            tb.BotError("network blip"),
+            clock("2026-12-14T15:45:00-05:00", close),
+            clock("2026-12-14T15:50:00-05:00", close),
+        ]
+    )
+    runs, sleeps = [], []
+    state = tmp_path / "state.json"
+    tb.run_loop(client, lambda: runs.append(1), state, 20, sleep=sleeps.append, max_cycles=4)
+    assert runs == [1]
+    assert json.loads(state.read_text()) == {"last_run_session": "2026-12-14"}
+    assert sleeps[1] == 60  # error backoff
+    # A restart on the same day does not trade again.
+    again = ClockSequence([clock("2026-12-14T15:55:00-05:00", close)])
+    tb.run_loop(again, lambda: runs.append(2), state, 20, sleep=lambda s: None, max_cycles=1)
+    assert runs == [1]
+
+
+def test_loop_retries_when_run_fails(tmp_path):
+    close = "2026-12-14T16:00:00-05:00"
+    client = ClockSequence(
+        [clock("2026-12-14T15:45:00-05:00", close), clock("2026-12-14T15:47:00-05:00", close)]
+    )
+    calls = []
+
+    def flaky():
+        calls.append(1)
+        if len(calls) == 1:
+            raise tb.BotError("data fetch failed")
+
+    tb.run_loop(client, flaky, tmp_path / "s.json", 20, sleep=lambda s: None, max_cycles=2)
+    assert len(calls) == 2
+
+
+def test_cli_rejects_bad_minutes_before_close(capsys):
+    assert tb.main(["--loop", "--minutes-before-close", "0"]) == 1
+    assert "--minutes-before-close" in capsys.readouterr().err

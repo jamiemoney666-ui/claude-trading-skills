@@ -20,7 +20,8 @@ Safety defaults:
 Environment:
   ALPACA_API_KEY, ALPACA_SECRET_KEY, ALPACA_PAPER (default "true")
 
-Run a pass every trading day (e.g. 15-30 minutes after the open) with cron/launchd.
+Run one pass, or pass --loop to keep it running: it then trades once per trading
+day, --minutes-before-close (default 20) minutes before the close.
 """
 
 from __future__ import annotations
@@ -29,7 +30,9 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -429,6 +432,78 @@ def run_bot(
 
 
 # ---------------------------------------------------------------------------
+# Always-on loop: one pass per trading session, shortly before the close
+# ---------------------------------------------------------------------------
+
+MIN_SLEEP_SECONDS = 60
+MAX_SLEEP_SECONDS = 900
+ERROR_SLEEP_SECONDS = 60
+
+
+def parse_alpaca_time(value: str) -> datetime:
+    """Parse Alpaca RFC 3339 timestamps (nanosecond fractions, 'Z' suffix)."""
+    value = value.strip().replace("Z", "+00:00")
+    value = re.sub(r"(\.\d{6})\d+", r"\1", value)
+    return datetime.fromisoformat(value)
+
+
+def should_run_now(
+    clock: dict, last_run_session: str | None, minutes_before_close: int
+) -> tuple[bool, str]:
+    """Run once per session, inside the last N minutes before the (possibly early) close."""
+    now = parse_alpaca_time(clock["timestamp"])
+    session = now.date().isoformat()  # Alpaca timestamps are in exchange time (ET)
+    if not clock.get("is_open") or last_run_session == session:
+        return False, session
+    close = parse_alpaca_time(clock["next_close"])
+    return close - now <= timedelta(minutes=minutes_before_close), session
+
+
+def seconds_until_next_check(clock: dict, minutes_before_close: int) -> int:
+    now = parse_alpaca_time(clock["timestamp"])
+    target = parse_alpaca_time(clock["next_close"]) - timedelta(minutes=minutes_before_close)
+    wait = (target - now).total_seconds()
+    if wait <= 0:
+        return MAX_SLEEP_SECONDS
+    return int(min(max(wait, MIN_SLEEP_SECONDS), MAX_SLEEP_SECONDS))
+
+
+def _read_last_session(state_path: Path) -> str | None:
+    try:
+        return json.loads(state_path.read_text()).get("last_run_session")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def run_loop(
+    client, run_once, state_path: Path, minutes_before_close: int, sleep=time.sleep, max_cycles=None
+):
+    """Poll the market clock and call run_once() once per trading session.
+
+    The last session run is saved to state_path, so a restart the same day does not trade twice.
+    A session is marked done only when run_once() returns without raising.
+    """
+    last_session = _read_last_session(state_path)
+    cycles = 0
+    while max_cycles is None or cycles < max_cycles:
+        cycles += 1
+        try:
+            clock = client.get_clock()
+            go, session = should_run_now(clock, last_session, minutes_before_close)
+            if go:
+                print(f"[{clock['timestamp']}] running bot pass for session {session}", flush=True)
+                run_once()
+                last_session = session
+                state_path.parent.mkdir(parents=True, exist_ok=True)
+                state_path.write_text(json.dumps({"last_run_session": session}))
+            wait = seconds_until_next_check(clock, minutes_before_close)
+        except (BotError, OSError, ValueError, KeyError) as exc:
+            print(f"ERROR: {exc}; retrying in {ERROR_SLEEP_SECONDS}s", file=sys.stderr, flush=True)
+            wait = ERROR_SLEEP_SECONDS
+        sleep(wait)
+
+
+# ---------------------------------------------------------------------------
 # Reporting
 # ---------------------------------------------------------------------------
 
@@ -508,6 +583,17 @@ def parse_args(argv=None) -> argparse.Namespace:
         "--allow-closed", action="store_true", help="Allow --execute while the market is closed"
     )
     p.add_argument(
+        "--loop",
+        action="store_true",
+        help="Keep running: one pass per trading day, shortly before the close (Ctrl+C to stop)",
+    )
+    p.add_argument(
+        "--minutes-before-close",
+        type=int,
+        default=20,
+        help="With --loop: run this many minutes before the close (default 20)",
+    )
+    p.add_argument(
         "--bars-json",
         help="Offline daily bars {symbol: [{t,o,h,l,c,v}, ...]} instead of Alpaca data",
     )
@@ -585,6 +671,10 @@ def main(argv=None) -> int:
     args = parse_args(argv)
     try:
         cfg = build_config(args)
+        if args.loop and not 1 <= args.minutes_before_close <= 380:
+            raise BotError("--minutes-before-close must be between 1 and 380")
+        if args.loop and args.bars_json:
+            raise BotError("--loop cannot be combined with --bars-json")
         paper = resolve_paper_mode(args, os.environ)
         api_key = os.environ.get("ALPACA_API_KEY")
         secret = os.environ.get("ALPACA_SECRET_KEY")
@@ -593,26 +683,56 @@ def main(argv=None) -> int:
                 "ALPACA_API_KEY and ALPACA_SECRET_KEY must be set (free paper account: alpaca.markets)"
             )
         bars = json.loads(Path(args.bars_json).read_text()) if args.bars_json else None
+        universe = load_universe(args)
         client = AlpacaClient(api_key, secret, paper=paper)
         if bars is None:
             feed = args.feed
             original = client.get_daily_bars
             client.get_daily_bars = lambda symbols, days: original(symbols, days, feed=feed)
+    except (BotError, OSError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    output_dir = Path(args.output_dir)
+
+    def run_once() -> dict:
         report = run_bot(
             client,
-            load_universe(args),
+            universe,
             cfg,
             execute=args.execute,
             bars_by_symbol=bars,
             require_market_open=not args.allow_closed,
         )
+        json_path, md_path = write_reports(report, output_dir)
+        print(render_markdown(report))
+        print(f"Reports: {json_path} , {md_path}", flush=True)
+        return report
+
+    if args.loop:
+        mode = "LIVE" if not paper else "paper"
+        action = "placing orders" if args.execute else "dry run, no orders"
+        print(
+            f"Equity Trading Bot running ({mode}, {action}). One pass per trading day, "
+            f"{args.minutes_before_close} min before the close. Press Ctrl+C to stop.",
+            flush=True,
+        )
+        try:
+            run_loop(
+                client,
+                run_once,
+                output_dir / ".equity_trading_bot_state.json",
+                args.minutes_before_close,
+            )
+        except KeyboardInterrupt:
+            print("Stopped. Open orders and their stop losses stay active at Alpaca.")
+        return 0
+
+    try:
+        report = run_once()
     except (BotError, OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
-
-    json_path, md_path = write_reports(report, Path(args.output_dir))
-    print(render_markdown(report))
-    print(f"Reports: {json_path} , {md_path}")
     failed = [o for o in report["orders"] if o["status"] == "failed"]
     return 1 if failed else 0
 

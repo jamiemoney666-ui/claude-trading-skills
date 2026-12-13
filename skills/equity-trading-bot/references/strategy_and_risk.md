@@ -55,8 +55,8 @@ the 10% cap gives 100 shares, so the order is 100 shares risking $600.
 - The estimated entry is the last daily close; a market fill can differ, so realized
   risk can differ from the planned risk.
 - During market hours, the latest daily bar is the current partial session, so its volume
-  is incomplete. Running 15–30 minutes after the open means a large volume ratio is needed
-  early in the day; running near the close gives a more complete bar.
+  is incomplete. `--loop` therefore runs 20 minutes before the close by default; a one-off
+  pass early in the day needs a much larger volume surge to qualify.
 - The free IEX feed covers part of consolidated volume. Volume ratios are internally
   consistent, but absolute dollar-volume figures are understated. `--feed sip` needs a
   paid Alpaca data plan.
