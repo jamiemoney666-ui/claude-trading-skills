@@ -406,3 +406,236 @@ def test_loop_retries_when_run_fails(tmp_path):
 def test_cli_rejects_bad_minutes_before_close(capsys):
     assert tb.main(["--loop", "--minutes-before-close", "0"]) == 1
     assert "--minutes-before-close" in capsys.readouterr().err
+
+
+# --- trailing stop -------------------------------------------------------------------
+
+
+def dated_bars(closes, start_day=1):
+    return [
+        {
+            "t": f"2026-11-{start_day + i:02d}T05:00:00Z",
+            "o": c,
+            "h": c + 1,
+            "l": c - 1,
+            "c": c,
+            "v": 1_000_000,
+        }
+        for i, c in enumerate(closes)
+    ]
+
+
+RISING = dated_bars([100 + i for i in range(30)])  # closes 100..129, ATR(14) = 2
+
+
+def test_trailing_stop_follows_highest_close():
+    # highest close 129 - 3 x ATR 2 = 123
+    assert tb.compute_trailing_stop(RISING, "2026-11-01", 90.0, CFG) == 123.0
+
+
+def test_trailing_stop_never_lowers():
+    assert tb.compute_trailing_stop(RISING, "2026-11-01", 124.0, CFG) is None
+
+
+def test_trailing_stop_ignores_highs_before_entry():
+    bars = dated_bars([150.0] + [100 + i for i in range(29)])
+    # The 150 close is before entry; the trail is anchored to 128, the highest close since entry.
+    expected = round(128 - 3 * tb.atr(bars, 14), 2)
+    assert tb.compute_trailing_stop(bars, "2026-11-02", 90.0, CFG) == expected
+    assert expected < 150 - 3 * tb.atr(bars, 14)
+
+
+def test_trailing_stop_keeps_room_below_last_close():
+    cfg = tb.BotConfig(trail_atr_multiple=0.5)
+    # 129 - 1 = 128 would be too tight; capped at 2% under the last close (126.42)
+    assert tb.compute_trailing_stop(RISING, "2026-11-01", 90.0, cfg) == 126.42
+
+
+def test_trailing_stop_needs_bars_since_entry():
+    assert tb.compute_trailing_stop(RISING, "2026-12-30", 90.0, CFG) is None
+
+
+class TrailClient(FakeClient):
+    def __init__(self, orders_by_id, replace_fails=False, **kw):
+        super().__init__(**kw)
+        self.orders_by_id = orders_by_id
+        self.replace_fails = replace_fails
+        self.replaced = []
+
+    def get_order(self, order_id, nested=False):
+        return self.orders_by_id[order_id]
+
+    def replace_order(self, order_id, changes):
+        if self.replace_fails:
+            raise tb.BotError("HTTP 422: cannot replace")
+        self.replaced.append((order_id, changes))
+        return {"id": f"{order_id}-r", "stop_price": changes["stop_price"], "status": "held"}
+
+
+def filled_parent(stop_status="held"):
+    return {
+        "parent1": {
+            "id": "parent1",
+            "status": "filled",
+            "filled_at": "2026-11-01T20:41:00Z",
+            "filled_avg_price": "100.00",
+            "legs": [
+                {
+                    "id": "tp1",
+                    "type": "limit",
+                    "side": "sell",
+                    "status": "new",
+                    "limit_price": "130",
+                },
+                {
+                    "id": "stop1",
+                    "type": "stop",
+                    "side": "sell",
+                    "status": stop_status,
+                    "stop_price": "92.00",
+                },
+            ],
+        },
+        "stop1": {
+            "id": "stop1",
+            "type": "stop",
+            "side": "sell",
+            "status": stop_status,
+            "stop_price": "92.00",
+        },
+    }
+
+
+def write_state(path, managed):
+    path.write_text(json.dumps(managed))
+    return path
+
+
+def test_trail_raises_stop_and_records_new_order_id(tmp_path):
+    state = write_state(tmp_path / "m.json", {"ZZZ": {"order_id": "parent1"}})
+    client = TrailClient(filled_parent(), positions=["ZZZ"])
+    report = tb.run_bot(
+        client, [], CFG, execute=True, bars_by_symbol={"ZZZ": RISING}, managed_path=state
+    )
+    assert client.replaced == [("stop1", {"stop_price": "123.00"})]
+    assert report["trailing"][0] == {
+        "symbol": "ZZZ",
+        "old_stop": 92.0,
+        "new_stop": 123.0,
+        "status": "updated",
+    }
+    saved = json.loads(state.read_text())["ZZZ"]
+    assert saved["stop_order_id"] == "stop1-r"
+    assert saved["entry_date"] == "2026-11-01"
+
+
+def test_trail_dry_run_does_not_touch_orders(tmp_path):
+    state = write_state(tmp_path / "m.json", {"ZZZ": {"order_id": "parent1"}})
+    client = TrailClient(filled_parent(), positions=["ZZZ"])
+    report = tb.run_bot(
+        client, [], CFG, execute=False, bars_by_symbol={"ZZZ": RISING}, managed_path=state
+    )
+    assert client.replaced == []
+    assert report["trailing"][0]["status"] == "planned"
+
+
+def test_trail_follows_replaced_chain(tmp_path):
+    orders = filled_parent()
+    orders["stop1"] = {
+        "id": "stop1",
+        "status": "replaced",
+        "replaced_by": "stop2",
+        "stop_price": "92.00",
+    }
+    orders["stop2"] = {"id": "stop2", "status": "held", "stop_price": "110.00"}
+    state = write_state(
+        tmp_path / "m.json",
+        {"ZZZ": {"order_id": "parent1", "stop_order_id": "stop1", "entry_date": "2026-11-01"}},
+    )
+    client = TrailClient(orders, positions=["ZZZ"])
+    tb.run_bot(client, [], CFG, execute=True, bars_by_symbol={"ZZZ": RISING}, managed_path=state)
+    assert client.replaced == [("stop2", {"stop_price": "123.00"})]
+
+
+@pytest.mark.parametrize("stop_status", ["filled", "canceled"])
+def test_closed_position_is_forgotten(tmp_path, stop_status):
+    state = write_state(tmp_path / "m.json", {"ZZZ": {"order_id": "parent1"}})
+    client = TrailClient(filled_parent(stop_status))
+    report = tb.run_bot(
+        client, [], CFG, execute=True, bars_by_symbol={"ZZZ": RISING}, managed_path=state
+    )
+    assert json.loads(state.read_text()) == {}
+    assert report["trailing"][0]["status"] == "closed"
+
+
+def test_unfilled_entry_is_kept_and_skipped(tmp_path):
+    orders = {"parent1": {"id": "parent1", "status": "accepted", "legs": []}}
+    state = write_state(tmp_path / "m.json", {"ZZZ": {"order_id": "parent1"}})
+    client = TrailClient(orders)
+    tb.run_bot(client, [], CFG, execute=True, bars_by_symbol={"ZZZ": RISING}, managed_path=state)
+    assert client.replaced == []
+    assert "ZZZ" in json.loads(state.read_text())
+
+
+def test_canceled_entry_is_forgotten(tmp_path):
+    orders = {"parent1": {"id": "parent1", "status": "canceled", "legs": []}}
+    state = write_state(tmp_path / "m.json", {"ZZZ": {"order_id": "parent1"}})
+    tb.run_bot(TrailClient(orders), [], CFG, execute=True, bars_by_symbol={}, managed_path=state)
+    assert json.loads(state.read_text()) == {}
+
+
+def test_failed_replace_keeps_old_stop(tmp_path):
+    state = write_state(tmp_path / "m.json", {"ZZZ": {"order_id": "parent1"}})
+    client = TrailClient(filled_parent(), replace_fails=True, positions=["ZZZ"])
+    report = tb.run_bot(
+        client, [], CFG, execute=True, bars_by_symbol={"ZZZ": RISING}, managed_path=state
+    )
+    assert report["trailing"][0]["status"] == "failed"
+    assert json.loads(state.read_text())["ZZZ"]["stop_order_id"] == "stop1"
+
+
+def test_trailing_runs_even_when_kill_switch_halts(tmp_path):
+    state = write_state(tmp_path / "m.json", {"ZZZ": {"order_id": "parent1"}})
+    client = TrailClient(filled_parent(), positions=["ZZZ"], equity=90_000, last_equity=100_000)
+    report = tb.run_bot(
+        client, [], CFG, execute=True, bars_by_symbol={"ZZZ": RISING}, managed_path=state
+    )
+    assert "kill switch" in report["halted"]
+    assert report["trailing"][0]["status"] == "updated"
+
+
+def test_trailing_disabled(tmp_path):
+    state = write_state(tmp_path / "m.json", {"ZZZ": {"order_id": "parent1"}})
+    client = TrailClient(filled_parent(), positions=["ZZZ"])
+    cfg = tb.BotConfig(trailing_stop=False)
+    report = tb.run_bot(
+        client, [], cfg, execute=True, bars_by_symbol={"ZZZ": RISING}, managed_path=state
+    )
+    assert client.replaced == [] and report["trailing"] == []
+
+
+def test_new_entries_are_recorded_for_trailing(tmp_path):
+    state = tmp_path / "m.json"
+    client = FakeClient()
+    tb.run_bot(
+        client, ["AAA"], CFG, execute=True, bars_by_symbol=bars_for("AAA"), managed_path=state
+    )
+    assert json.loads(state.read_text()) == {"AAA": {"order_id": "id-AAA"}}
+
+
+def test_dry_run_records_nothing(tmp_path):
+    state = tmp_path / "m.json"
+    tb.run_bot(
+        FakeClient(),
+        ["AAA"],
+        CFG,
+        execute=False,
+        bars_by_symbol=bars_for("AAA"),
+        managed_path=state,
+    )
+    assert not state.exists()
+
+
+def test_cli_rejects_bad_trail_multiple(capsys):
+    assert tb.main(["--trail-atr-multiple", "0"]) == 1
+    assert "--trail-atr-multiple" in capsys.readouterr().err

@@ -80,6 +80,8 @@ class BotConfig:
     max_stop_pct: float = 8.0  # stop never further than this % below entry
     min_stop_pct: float = 2.0  # stop never closer than this % below entry
     reward_risk: float = 3.0  # take-profit at N x risk; 0 disables take-profit
+    trailing_stop: bool = True  # ratchet bot-placed stops up as price rises
+    trail_atr_multiple: float = 3.0  # trail distance below the highest close since entry
     # Risk / portfolio
     risk_per_trade_pct: float = 1.0
     max_position_pct: float = 10.0
@@ -147,6 +149,24 @@ def compute_stop(entry: float, atr_value: float, cfg: BotConfig) -> float:
     widest = entry * (1 - cfg.max_stop_pct / 100)
     tightest = entry * (1 - cfg.min_stop_pct / 100)
     return round(min(max(atr_stop, widest), tightest), 2)
+
+
+def compute_trailing_stop(
+    bars: list[dict], entry_date: str, current_stop: float, cfg: BotConfig
+) -> float | None:
+    """Return a raised stop, or None if the stop should stay where it is.
+
+    New stop = highest close since entry - trail_atr_multiple x ATR, kept at least
+    min_stop_pct below the last close. The stop only ever moves up.
+    """
+    since_entry = [b for b in bars if str(b.get("t", ""))[:10] >= entry_date]
+    atr_value = atr(bars, cfg.atr_period)
+    if not since_entry or not atr_value:
+        return None
+    highest = max(b["c"] for b in since_entry)
+    candidate = highest - cfg.trail_atr_multiple * atr_value
+    candidate = round(min(candidate, bars[-1]["c"] * (1 - cfg.min_stop_pct / 100)), 2)
+    return candidate if candidate >= current_stop + 0.01 else None
 
 
 def evaluate_symbol(symbol: str, bars: list[dict], cfg: BotConfig) -> Signal:
@@ -295,6 +315,17 @@ class AlpacaClient:
     def submit_order(self, order: dict) -> dict:
         return self._request("POST", f"{self.trading_url}/v2/orders", order)
 
+    def get_order(self, order_id: str, nested: bool = False) -> dict:
+        query = "?nested=true" if nested else ""
+        return self._request(
+            "GET", f"{self.trading_url}/v2/orders/{urllib.parse.quote(order_id)}{query}"
+        )
+
+    def replace_order(self, order_id: str, changes: dict) -> dict:
+        return self._request(
+            "PATCH", f"{self.trading_url}/v2/orders/{urllib.parse.quote(order_id)}", changes
+        )
+
     def get_daily_bars(
         self, symbols: list[str], days: int, feed: str = "iex"
     ) -> dict[str, list[dict]]:
@@ -330,6 +361,100 @@ class AlpacaClient:
 # ---------------------------------------------------------------------------
 
 
+DEAD_ORDER_STATUSES = {"canceled", "expired", "rejected", "done_for_day"}
+CLOSED_STOP_STATUSES = DEAD_ORDER_STATUSES | {"filled"}
+
+
+def load_managed(path: Path | None) -> dict:
+    if path is None:
+        return {}
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_managed(path: Path | None, managed: dict) -> None:
+    if path is None:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(managed, indent=2, sort_keys=True))
+    os.replace(tmp, path)
+
+
+def _current_stop_order(client, order_id: str) -> dict:
+    """Follow Alpaca's replaced_by chain to the live version of a stop order."""
+    order = client.get_order(order_id)
+    for _ in range(20):
+        if order.get("status") != "replaced" or not order.get("replaced_by"):
+            break
+        order = client.get_order(order["replaced_by"])
+    return order
+
+
+def trail_stops(client, managed: dict, bars_by_symbol: dict, cfg: BotConfig, execute: bool):
+    """Raise the stop-loss leg of each bot-placed bracket. Mutates managed; returns actions."""
+    actions = []
+    for symbol in sorted(managed):
+        rec = managed[symbol]
+        try:
+            if not rec.get("stop_order_id"):
+                parent = client.get_order(rec["order_id"], nested=True)
+                if parent.get("status") in DEAD_ORDER_STATUSES:
+                    del managed[symbol]
+                    actions.append({"symbol": symbol, "status": "entry_not_filled"})
+                    continue
+                if parent.get("status") != "filled":
+                    continue  # entry still working; check again next pass
+                leg = next(
+                    (
+                        leg
+                        for leg in parent.get("legs") or []
+                        if leg.get("side") == "sell" and leg.get("type") in ("stop", "stop_limit")
+                    ),
+                    None,
+                )
+                if leg is None:
+                    actions.append(
+                        {"symbol": symbol, "status": "warning", "note": "no stop-loss leg found"}
+                    )
+                    continue
+                rec["stop_order_id"] = leg["id"]
+                rec["entry_date"] = str(parent.get("filled_at") or "")[:10]
+                rec["entry_price"] = float(parent.get("filled_avg_price") or 0)
+
+            stop_order = _current_stop_order(client, rec["stop_order_id"])
+            rec["stop_order_id"] = stop_order["id"]
+            if stop_order.get("status") in CLOSED_STOP_STATUSES:
+                del managed[symbol]
+                actions.append({"symbol": symbol, "status": "closed"})
+                continue
+
+            old_stop = float(stop_order["stop_price"])
+            new_stop = compute_trailing_stop(
+                bars_by_symbol.get(symbol, []), rec.get("entry_date", ""), old_stop, cfg
+            )
+            if new_stop is None:
+                continue
+            action = {"symbol": symbol, "old_stop": old_stop, "new_stop": new_stop}
+            if not execute:
+                action["status"] = "planned"
+            else:
+                try:
+                    resp = client.replace_order(stop_order["id"], {"stop_price": f"{new_stop:.2f}"})
+                    rec["stop_order_id"] = resp.get("id") or stop_order["id"]
+                    action["status"] = "updated"
+                except BotError as exc:
+                    action["status"] = "failed"
+                    action["error"] = str(exc)
+            actions.append(action)
+        except (BotError, KeyError, ValueError, TypeError) as exc:
+            actions.append({"symbol": symbol, "status": "warning", "note": str(exc)})
+    return actions
+
+
 def run_bot(
     client,
     universe: list[str],
@@ -337,6 +462,7 @@ def run_bot(
     execute: bool = False,
     bars_by_symbol: dict[str, list[dict]] | None = None,
     require_market_open: bool = True,
+    managed_path: Path | None = None,
 ) -> dict:
     account = client.get_account()
     if account.get("trading_blocked") or account.get("account_blocked"):
@@ -360,10 +486,22 @@ def run_bot(
         "open_positions": sorted(held),
         "config": asdict(cfg),
         "halted": None,
+        "trailing": [],
         "candidates": [],
         "orders": [],
         "rejected": [],
     }
+
+    # Trail stops first: raising a stop only reduces risk, so it runs even when new buys are halted.
+    managed = load_managed(managed_path)
+    if cfg.trailing_stop and managed:
+        if bars_by_symbol is not None:
+            trail_bars = bars_by_symbol
+        else:
+            trail_bars = client.get_daily_bars(sorted(managed), days=120)
+        report["trailing"] = trail_stops(client, managed, trail_bars, cfg, execute)
+        if execute:
+            save_managed(managed_path, managed)
 
     daily_pnl_pct = (equity / last_equity - 1) * 100 if last_equity else 0.0
     report["account"]["daily_pnl_pct"] = round(daily_pnl_pct, 2)
@@ -423,6 +561,9 @@ def run_bot(
                 resp = client.submit_order(order)
                 entry["status"] = "submitted"
                 entry["broker_order_id"] = resp.get("id")
+                if managed_path is not None and resp.get("id"):
+                    managed[sig.symbol] = {"order_id": resp["id"]}
+                    save_managed(managed_path, managed)
             except BotError as exc:
                 entry["status"] = "failed"
                 entry["error"] = str(exc)
@@ -534,6 +675,15 @@ def render_markdown(report: dict) -> str:
             )
     else:
         lines.append("No orders this run.")
+    if report.get("trailing"):
+        lines += ["", "## Trailing Stops", ""]
+        for t in report["trailing"]:
+            if "new_stop" in t:
+                lines.append(
+                    f"- **{t['symbol']}** stop {t['old_stop']:.2f} -> {t['new_stop']:.2f} ({t['status']})"
+                )
+            else:
+                lines.append(f"- **{t['symbol']}** {t['status']} {t.get('note', '')}".rstrip())
     lines += ["", f"## Candidates ({len(report['candidates'])})", ""]
     for c in report["candidates"]:
         lines.append(
@@ -583,6 +733,17 @@ def parse_args(argv=None) -> argparse.Namespace:
         "--allow-closed", action="store_true", help="Allow --execute while the market is closed"
     )
     p.add_argument(
+        "--no-trailing-stop",
+        action="store_true",
+        help="Keep each stop where it was placed (default: trail it up)",
+    )
+    p.add_argument(
+        "--trail-atr-multiple",
+        type=float,
+        default=3.0,
+        help="Trailing stop distance: N x ATR below the highest close since entry (default 3)",
+    )
+    p.add_argument(
         "--loop",
         action="store_true",
         help="Keep running: one pass per trading day, shortly before the close (Ctrl+C to stop)",
@@ -629,6 +790,8 @@ def build_config(args: argparse.Namespace) -> BotConfig:
         atr_stop_multiple=args.atr_stop_multiple,
         max_stop_pct=args.max_stop_pct,
         reward_risk=args.reward_risk,
+        trailing_stop=not args.no_trailing_stop,
+        trail_atr_multiple=args.trail_atr_multiple,
     )
     if not 0 < cfg.risk_per_trade_pct <= 5:
         raise BotError("--risk-pct must be in (0, 5]")
@@ -638,6 +801,8 @@ def build_config(args: argparse.Namespace) -> BotConfig:
         raise BotError("--max-stop-pct must be above 2 and below 50")
     if cfg.reward_risk < 0:
         raise BotError("--reward-risk must be >= 0")
+    if not 0.5 <= cfg.trail_atr_multiple <= 10:
+        raise BotError("--trail-atr-multiple must be between 0.5 and 10")
     return cfg
 
 
@@ -703,6 +868,7 @@ def main(argv=None) -> int:
             execute=args.execute,
             bars_by_symbol=bars,
             require_market_open=not args.allow_closed,
+            managed_path=output_dir / ".equity_trading_bot_positions.json",
         )
         json_path, md_path = write_reports(report, output_dir)
         print(render_markdown(report))

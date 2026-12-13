@@ -22,6 +22,21 @@ take the limited slots first.
 - The stop is a GTC stop leg of a bracket (or OTO) order held by Alpaca. It becomes a
   market order when triggered, so a gap through the stop fills below the stop price.
 
+## Trailing Stop
+
+- On each pass, for every position the bot opened: new stop = highest close since entry
+  − 3 × ATR(14) (`--trail-atr-multiple`), capped at 2% below the last close so normal noise
+  does not stop the trade out the next morning.
+- The stop only rises. The bot changes the `stop_price` of the bracket's existing stop-loss
+  leg (Alpaca order replace), so the stop and take-profit stay linked: when one fills, the
+  other is cancelled.
+- The trail is computed from daily closes once per pass (once a day in `--loop` mode). The
+  stop itself is live at Alpaca all day.
+- Example: entry $100, initial stop $94, ATR $2. The stock closes as high as $120, so
+  the stop rises to 120 − 6 = $114, locking in at least $14 a share if it reverses.
+- With the default 3R take-profit, winners are capped at 3R and the trail mainly protects
+  gains on the way there. Use `--reward-risk 0` to let the trailing stop alone decide exits.
+
 ## Take Profit
 
 - Default 3R (entry + 3 × (entry − stop)). With `--reward-risk 0` the order is OTO

@@ -1,6 +1,6 @@
 ---
 name: equity-trading-bot
-description: Run an automated long-only US equity trading bot on Alpaca that scans a stock universe for trend-plus-breakout setups, sizes each trade by account risk, and buys with bracket orders that carry a broker-held stop loss (and optional take-profit). Use when the user asks for a trading bot, auto-trading, automated stock buying with a stop loss, or a scan-and-buy routine. Defaults to a dry run on a paper account.
+description: Run an automated long-only US equity trading bot on Alpaca that scans a stock universe for trend-plus-breakout setups, sizes each trade by account risk, and buys with bracket orders that carry a broker-held stop loss (and optional take-profit), then trails each stop up as the stock rises. Use when the user asks for a trading bot, auto-trading, automated stock buying with a stop loss, or a scan-and-buy routine. Defaults to a dry run on a paper account.
 ---
 
 # Equity Trading Bot
@@ -21,6 +21,10 @@ Run one pass of an automated scan-and-buy loop against an Alpaca account:
    position size (10%) and available buying power.
 7. Build bracket orders (market entry + GTC stop-loss leg + optional take-profit leg),
    write JSON and Markdown reports, and submit only with `--execute`.
+
+8. On every pass, trail the stop of each bot-placed position up to the highest close
+   since entry − 3×ATR(14) (kept at least 2% below the last close). The stop only moves
+   up, never down; `--no-trailing-stop` turns this off.
 
 The stop loss lives at the broker, so it stays in force when the script is not running.
 
@@ -53,7 +57,9 @@ and risk in dollars. Explain why each candidate qualified.
 
 Useful flags: `--symbols AAPL,MSFT,...` or `--universe-file`, `--risk-pct`,
 `--max-position-pct`, `--max-open-positions`, `--max-new-positions`,
-`--atr-stop-multiple`, `--max-stop-pct`, `--reward-risk`, `--daily-loss-limit-pct`.
+`--atr-stop-multiple`, `--max-stop-pct`, `--reward-risk`, `--daily-loss-limit-pct`,
+`--trail-atr-multiple`, `--no-trailing-stop`. Suggest `--reward-risk 0` to users who
+want the trailing stop alone to decide exits (no fixed profit target).
 Read `references/strategy_and_risk.md` before recommending changes.
 
 ### Step 3: Execute on paper
@@ -94,13 +100,18 @@ Recommend at least several weeks of paper results first.
 - Max open positions (8) and max new positions per run (3).
 - Skips symbols already held or with an open buy order.
 - Refuses blocked accounts and invalid risk settings (`--risk-pct` must be in (0, 5]).
+- Trailing stops still run when new buys are halted, because raising a stop only lowers risk.
+- Trailing touches only bracket orders this bot placed (tracked in
+  `reports/.equity_trading_bot_positions.json`), never the user's own orders. If a stop
+  update is refused, the previous stop stays in place.
 - Exit code 1 if any order submission fails.
 
 ## Output Format
 
 `reports/equity_trading_bot_run_<YYYY-MM-DD_HHMMSS>.json` and `.md`, with account
 state, halt reason (if any), placed or planned orders with the full order payloads,
-ranked candidates, and rejected symbols with reasons.
+stop changes made by the trailing stop, ranked candidates, and rejected symbols with
+reasons.
 
 ## Offline Testing
 

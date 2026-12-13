@@ -12,7 +12,7 @@ generated: true
 # Equity Trading Bot
 {: .no_toc }
 
-Run an automated long-only US equity trading bot on Alpaca that scans a stock universe for trend-plus-breakout setups, sizes each trade by account risk, and buys with bracket orders that carry a broker-held stop loss (and optional take-profit). Use when the user asks for a trading bot, auto-trading, automated stock buying with a stop loss, or a scan-and-buy routine. Defaults to a dry run on a paper account.
+Run an automated long-only US equity trading bot on Alpaca that scans a stock universe for trend-plus-breakout setups, sizes each trade by account risk, and buys with bracket orders that carry a broker-held stop loss (and optional take-profit), then trails each stop up as the stock rises. Use when the user asks for a trading bot, auto-trading, automated stock buying with a stop loss, or a scan-and-buy routine. Defaults to a dry run on a paper account.
 {: .fs-6 .fw-300 }
 
 <span class="badge badge-api">Alpaca Required</span>
@@ -44,6 +44,10 @@ Run one pass of an automated scan-and-buy loop against an Alpaca account:
    position size (10%) and available buying power.
 7. Build bracket orders (market entry + GTC stop-loss leg + optional take-profit leg),
    write JSON and Markdown reports, and submit only with `--execute`.
+
+8. On every pass, trail the stop of each bot-placed position up to the highest close
+   since entry − 3×ATR(14) (kept at least 2% below the last close). The stop only moves
+   up, never down; `--no-trailing-stop` turns this off.
 
 The stop loss lives at the broker, so it stays in force when the script is not running.
 
@@ -90,7 +94,9 @@ and risk in dollars. Explain why each candidate qualified.
 
 Useful flags: `--symbols AAPL,MSFT,...` or `--universe-file`, `--risk-pct`,
 `--max-position-pct`, `--max-open-positions`, `--max-new-positions`,
-`--atr-stop-multiple`, `--max-stop-pct`, `--reward-risk`, `--daily-loss-limit-pct`.
+`--atr-stop-multiple`, `--max-stop-pct`, `--reward-risk`, `--daily-loss-limit-pct`,
+`--trail-atr-multiple`, `--no-trailing-stop`. Suggest `--reward-risk 0` to users who
+want the trailing stop alone to decide exits (no fixed profit target).
 Read `references/strategy_and_risk.md` before recommending changes.
 
 ### Step 3: Execute on paper

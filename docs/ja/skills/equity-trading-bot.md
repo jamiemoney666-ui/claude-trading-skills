@@ -12,7 +12,7 @@ generated: true
 # Equity Trading Bot
 {: .no_toc }
 
-Run an automated long-only US equity trading bot on Alpaca that scans a stock universe for trend-plus-breakout setups, sizes each trade by account risk, and buys with bracket orders that carry a broker-held stop loss (and optional take-profit). Use when the user asks for a trading bot, auto-trading, automated stock buying with a stop loss, or a scan-and-buy routine. Defaults to a dry run on a paper account.
+Run an automated long-only US equity trading bot on Alpaca that scans a stock universe for trend-plus-breakout setups, sizes each trade by account risk, and buys with bracket orders that carry a broker-held stop loss (and optional take-profit), then trails each stop up as the stock rises. Use when the user asks for a trading bot, auto-trading, automated stock buying with a stop loss, or a scan-and-buy routine. Defaults to a dry run on a paper account.
 {: .fs-6 .fw-300 }
 
 <span class="badge badge-api">Alpaca必須</span>
