@@ -776,3 +776,13 @@ def test_failed_stop_update_fails_the_run(monkeypatch, tmp_path):
         str(tmp_path / "o"),
     ]
     assert tb.main(args) == 1
+
+
+def test_crypto_positions_and_orders_do_not_use_stock_slots():
+    cfg = tb.BotConfig(max_open_positions=2)
+    client = FakeClient(positions=["BTCUSD"], orders=["DOGE/USD"])
+    client.positions[0]["asset_class"] = "crypto"
+    client.orders[0]["asset_class"] = "crypto"
+    report = tb.run_bot(client, ["AAA", "BBB"], cfg, bars_by_symbol=bars_for("AAA", "BBB"))
+    assert len(report["orders"]) == 2
+    assert report["open_positions"] == []

@@ -492,8 +492,9 @@ def run_bot(
     last_equity = float(account.get("last_equity") or equity)
     buying_power = float(account.get("buying_power") or account.get("cash") or 0)
 
-    positions = client.get_positions()
-    open_orders = client.get_open_orders()
+    # Stocks only: crypto positions and orders (24/7 coins) are managed elsewhere.
+    positions = [p for p in client.get_positions() if p.get("asset_class") != "crypto"]
+    open_orders = [o for o in client.get_open_orders() if o.get("asset_class") != "crypto"]
     held = {p["symbol"] for p in positions}
     pending = {o["symbol"] for o in open_orders if o.get("side") == "buy"}
     clock = client.get_clock()
